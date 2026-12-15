@@ -34,11 +34,11 @@
   #opts button{height:40px;font-size:13px;min-width:40px;padding:0 8px;flex:0 0 auto}
   #opts .note{font-size:13px;color:#444;white-space:nowrap}
   #opts .note[style*="flex-basis"]{display:none}
-  #tools{position:fixed;left:0;width:68px;bottom:26px;z-index:7;display:flex;flex-direction:column;gap:4px;padding:6px 6px;
+  #tools{position:fixed;left:0;width:68px;bottom:42px;z-index:7;display:flex;flex-direction:column;gap:4px;padding:6px 6px;
     background:#f4f4f4;border-right:1px solid #ccc;box-sizing:border-box;overflow-y:auto;overflow-x:hidden}
   #tools button{width:56px;min-width:0;height:54px;padding:0;font-size:12px;flex:0 0 auto}
   #tools button .ic{font-size:20px}
-  #hint{position:fixed;left:0;right:0;bottom:0;height:26px;z-index:7;display:flex;align-items:center;gap:10px;padding:0 10px;
+  #hint{position:fixed;left:0;right:0;bottom:0;height:42px;z-index:7;display:flex;align-items:center;gap:10px;padding:0 10px;
     background:#f4f4f4;border-top:1px solid #ccc;font-size:12px;color:#444;white-space:nowrap;overflow:hidden}
   #hintText{flex:1;overflow:hidden;text-overflow:ellipsis}
   #float{display:none!important}
@@ -63,13 +63,14 @@
   .drop.open{display:flex}
   .drop .note{font-size:13px;color:#555}
   button.sm{min-width:40px;padding:0 6px}
-  #tabs{flex:1 1 auto;min-width:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 6px}
+  #tabs{flex:0 1 auto;max-width:60%;min-width:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 4px 0 0}
+  #bar #lyChips{margin-right:auto}
   #tabs .tab{display:flex;align-items:stretch;border:1px solid #aaa;border-radius:10px;background:#e8e8e8;flex:0 0 auto;max-width:260px}
   #tabs .tab.on{background:#fff;border-color:#333;box-shadow:inset 0 -3px 0 #1e88ff}
-  #tabs .tab button{border:none;background:transparent;height:38px;min-width:0;font-size:14px;flex-direction:row;gap:4px}
+  #tabs .tab button{border:none;background:transparent;height:34px;min-width:0;font-size:14px;flex-direction:row;gap:4px}
   #tabs .tab .tn{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
   #tabs .tab .tx{color:#888;font-size:18px;padding:0 10px}
-  #tabs .tadd{height:38px;min-width:40px;font-size:22px;flex:0 0 auto}
+  #tabs .tadd{height:34px;min-width:40px;font-size:22px;flex:0 0 auto}
   #layerBox .ly{display:flex;align-items:center;gap:4px;padding-right:10px;border-right:1px solid #ddd}
   #layerBox .ly:last-child{border-right:none}
   #layerBox button.sel{min-width:96px}
@@ -102,7 +103,6 @@
   <button id="bPhoto"><span class="ic">📷</span>写真</button>
   <input type="file" id="fPhoto" accept="image/*" style="display:none">
   <div id="lyChips"><span class="lyT">層</span><span id="lyBtns"></span><button id="bLayer">見せる<br>隠す ▾<span id="lyName" style="display:none"></span></button></div>
-  <div id="tabs"></div>
   <button id="bPrev" class="sm">◀</button>
   <button id="bPage">1/1<br>ページ</button>
   <button id="bNext" class="sm">▶</button>
@@ -127,7 +127,9 @@
 <div id="paperBox" class="drop">
     <div class="row"><span>大きさ</span><button data-k="size" data-v="A4">A4</button><button data-k="size" data-v="A3">A3</button></div>
     <div class="row"><span>向き</span><button data-k="dir" data-v="縦">縦</button><button data-k="dir" data-v="横">横</button></div>
-    <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
+    <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true" id="bGridOn">方眼<br>5mm</button></div>
+    <div class="row"><span>縮尺</span><button data-sc="0">なし</button><button data-sc="100">1/100</button><button data-sc="50">1/50</button><button data-sc="30">1/30</button><button data-sc="20">1/20</button></div>
+    <div class="row"><span>ます</span><button data-mod="910">910<br>(半分455)</button><button data-mod="1000">1000<br>(半分500)</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
 </div>
@@ -155,7 +157,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-29</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-30</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -189,8 +191,10 @@ function applyPaper() {
     (b.dataset.k === "grid" ? String(paper.grid) : paper[b.dataset.k]) === b.dataset.v));
 }
 // 方眼：5mm ごとに うすい線、10mm ごとに 少しこい線
+// 縮尺の紙（paper.sc＝1/50 の 50 など）のときは、ますが実際の寸法（910 や 1000 の半分ごと）になる
+function gridStep(p) { return p && p.sc ? (p.mod || 910) / 2 / p.sc * MM : 5 * MM; }
 function drawGrid(c, x0, y0, x1, y1) {
-  const st = 5 * MM;
+  const st = gridStep(paper);
   const i0 = Math.max(0, Math.floor(x0 / st)), i1 = Math.min(Math.floor(PAGE_W / st), Math.ceil(x1 / st));
   const j0 = Math.max(0, Math.floor(y0 / st)), j1 = Math.min(Math.floor(PAGE_H / st), Math.ceil(y1 / st));
   for (const major of [false, true]) {
@@ -204,9 +208,9 @@ function drawGrid(c, x0, y0, x1, y1) {
 }
 const INK = "#111";
 // 層：図面（いちばん下・書けない）／手書き 黒／寸法 青／指示 赤
-const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}, {id: "photo", name: "写真", color: "#888888", photoOnly: true}];   // 写真の層には写真だけが入る（ペンでは書かない）
+const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}, {id: "equip", name: "設備", color: "#0a9a50"}, {id: "photo", name: "写真", color: "#888888", photoOnly: true}];   // 写真の層には写真だけが入る（ペンでは書かない）
 let activeL = "hand";
-const showL = {bg: true, hand: true, dim: true, note: true, photo: true};
+const showL = {bg: true, hand: true, dim: true, note: true, equip: true, photo: true};
 const colorOf = id => (LAYERS.find(l => l.id === id) || LAYERS[0]).color;
 const PEN_BASE = [0.8, 1.4, 2.4];
 const HL_BASE = [6, 10, 16];             // 蛍光ペンの 細・中・太（ポイント）
@@ -703,7 +707,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-29";
+const VER = "12/15-30";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -718,15 +722,16 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-29"></script>
-<script src="memo3.js?v=12-15-29"></script>
-<script src="memo4.js?v=12-15-29"></script>
-<script src="memo5.js?v=12-15-29"></script>
-<script src="memo6.js?v=12-15-29"></script>
-<script src="memo7.js?v=12-15-29"></script>
-<script src="memo8.js?v=12-15-29"></script>
-<script src="memo9.js?v=12-15-29"></script>
-<script src="memo10.js?v=12-15-29"></script>
-<script src="memo11.js?v=12-15-29"></script>
+<script src="memo2.js?v=12-15-30"></script>
+<script src="memo3.js?v=12-15-30"></script>
+<script src="memo4.js?v=12-15-30"></script>
+<script src="memo5.js?v=12-15-30"></script>
+<script src="memo6.js?v=12-15-30"></script>
+<script src="memo7.js?v=12-15-30"></script>
+<script src="memo8.js?v=12-15-30"></script>
+<script src="memo9.js?v=12-15-30"></script>
+<script src="memo10.js?v=12-15-30"></script>
+<script src="memo11.js?v=12-15-30"></script>
+<script src="memo12.js?v=12-15-30"></script>
 </body>
 </html>

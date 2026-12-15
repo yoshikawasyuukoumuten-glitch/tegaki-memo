@@ -307,7 +307,7 @@ function pageOps(pg, hasImg, phs) {
   if (hasImg) o.push(`q ${pn(w)} 0 0 ${pn(h)} 0 0 cm /Im0 Do Q`);
   o.push("1 J 1 j");
   if (pg.paper.grid && !pg.paper.bg) {
-    const st = 5 * MM;
+    const st = gridStep(pg.paper);
     for (const major of [false, true]) {
       o.push(major ? "0.77 G 0.35 w" : "0.89 G 0.25 w");
       for (let i = 0; i * st <= w + 0.01; i++) if ((i % 2 === 0) === major) o.push(`${X(i * st)} 0 m ${X(i * st)} ${pn(h)} l S`);

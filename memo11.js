@@ -88,7 +88,7 @@ function eqStrokes(at) {
   const out = [];
   for (const l of g.L) { const st = toStroke(l.map(q => [at[0] + q[0], at[1] + q[1]]), 0.7); out.push(st); }
   for (const d of g.D || []) { const st = {id: nextId++, ord: nextId, base: d[2], pr: false, pts: [[at[0] + d[0], at[1] + d[1], 0.5]]}; calcBB(st); out.push(st); }
-  for (const st of out) { st.L = activeL; st.g = gid; if (penColor) st.c = penColor; }
+  for (const st of out) { st.L = "equip"; st.g = gid; }     // 記号は「設備」の層に入れる（色は層の緑）
   return out;
 }
 let eqAt = null;
@@ -118,6 +118,7 @@ penUp = function (e) {
   const add = eqStrokes(eqAt); eqAt = null;
   strokes.push(...add);
   pushAction({t: "keep", rem: [], add});
+  if (!showL.equip) { showL.equip = true; if (window.showLayers) showLayers(); }
   redraw();
 };
 
@@ -145,3 +146,9 @@ showOpts = function () {
 };
 const _onTool11 = window.onToolChange;
 window.onToolChange = t => { if (_onTool11) _onTool11(t); if (t !== "equip") { eqAt = null; } };
+
+// 前の版で置いた記号（まとまり g がある線）は、開くと設備の層へ
+const _deserialize11 = deserialize;
+deserialize = function (d) { const ps = _deserialize11(d); for (const p of ps) for (const st of p.strokes) if (st.g) st.L = "equip"; return ps; };
+for (const p of pages) for (const st of p.strokes) if (st.g) st.L = "equip";
+if (window.showLayers) showLayers(); redraw();
