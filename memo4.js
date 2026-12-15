@@ -26,11 +26,11 @@ function showMeasBox() {
   h += `<button id="mSnapX" class="${snapX ? "on" : ""}">${snapX ? "交点<br>合わせる" : "交点<br>合わせない"}</button>`;
   h += `<button id="mLen" class="${mMode === "len" ? "on" : ""}">長さ</button><button id="mArea" class="${mMode === "area" ? "on" : ""}">面積</button>`;
   h += `<button id="mCal" class="${calib ? "on" : ""}">2点で<br>縮尺を合わせる</button>`;
-  h += `<span class="note">図面が実際の大きさのとき：</span>`;
-  for (const d of [20, 30, 50, 100, 200]) h += `<button class="sm" data-d="${d}">1/${d}</button>`;
   if (mMode === "area") h += `<button id="mBack">最後の点を<br>消す</button>`;
   h += `<button id="mKeep">図面に<br>残す</button>`;
   h += `<button id="mClr">測った線を<br>消す</button>`;
+  h += `<span class="note">図面が実際の大きさのとき：</span>`;
+  for (const d of [20, 30, 50, 100, 200]) h += `<button class="sm" data-d="${d}">1/${d}</button>`;
   const how = calib ? "分かっている寸法の端から端まで、ペンで線を引いてください。引いたら長さ（mm）を入れます。"
     : mMode === "area" ? "面積：囲みたい所の角を、ペンで順に押していきます。最初の点をもう一度押すと閉じて、面積が出ます。"
     : "長さ：測りたい所の端から端まで、ペンで線を引くと長さが出ます。";
