@@ -69,6 +69,7 @@
     <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
     <button id="bErLine"><span class="ic">⌫</span>線ごと消す</button>
     <button id="bErPart"><span class="ic">◌</span>こすって消す</button>
+    <button id="bSel"><span class="ic">➰</span>選ぶ</button>
     <button id="bLine"><span class="ic">／</span>直線</button>
     <button id="bMeas"><span class="ic">📏</span>測る</button>
   </div>
@@ -107,6 +108,7 @@
 <div id="layerBox" class="drop"></div>
 <div id="measBox" class="drop"></div>
 <div id="lineBox" class="drop"></div>
+<div id="selBox" class="drop"></div>
 <div id="pageBox" class="drop">
     <button id="bAddPage">後ろに<br>ページを足す</button>
     <button id="bClear">この層を<br>白紙に</button>
@@ -118,7 +120,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-16</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-17</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -288,6 +290,7 @@ function penDown(e) {
   penId = e.pointerId;
   if (tool === "measure") { measDown(e); return; }
   if (tool === "line") { lineDown(e); return; }
+  if (tool === "select") { selDown(e); return; }
   if (tool !== "pen") { eraseStart(e); return; }
   smP = e.pointerType === "pen" ? (e.pressure || 0.3) : 0.5;
   const [x, y] = toPage(e.clientX, e.clientY);
@@ -296,6 +299,7 @@ function penDown(e) {
 function penMove(e) {
   if (tool === "measure") { measMove(e); return; }
   if (tool === "line") { lineMove(e); return; }
+  if (tool === "select") { selMove(e); return; }
   if (tool !== "pen") { eraseMove(e); return; }
   if (!cur) return;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
@@ -323,6 +327,7 @@ function penMove(e) {
 function penUp(e) {
   if (tool === "measure") { measUp(e); penId = null; return; }
   if (tool === "line") { lineUp(e); penId = null; return; }
+  if (tool === "select") { selUp(e); penId = null; return; }
   if (tool !== "pen") { eraseEnd(e); penId = null; return; }
   clearLive();
   if (cur) {
@@ -564,6 +569,7 @@ function setTool(t) {
   $("bErPart").classList.toggle("on", t === "erPart");
   $("bMeas").classList.toggle("on", t === "measure");
   $("bLine").classList.toggle("on", t === "line");
+  $("bSel").classList.toggle("on", t === "select");
   if (window.onToolChange) onToolChange(t);
   showSize();
 }
@@ -613,7 +619,7 @@ document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
   const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
   applyPaper(); fit(); markDirty();
 });
-cv.addEventListener("pointerdown", () => closeDrops(tool === "measure" ? "measBox" : tool === "line" ? "lineBox" : null));
+cv.addEventListener("pointerdown", () => closeDrops(tool === "measure" ? "measBox" : tool === "line" ? "lineBox" : tool === "select" ? "selBox" : null));
 $("bClear").onclick = () => {
   const nm = (LAYERS.find(l => l.id === activeL) || {}).name;
   const mine = strokes.filter(st => (st.L || "hand") === activeL);
@@ -624,7 +630,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-16";
+const VER = "12/15-17";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -639,9 +645,10 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-16"></script>
-<script src="memo3.js?v=12-15-16"></script>
-<script src="memo4.js?v=12-15-16"></script>
-<script src="memo5.js?v=12-15-16"></script>
+<script src="memo2.js?v=12-15-17"></script>
+<script src="memo3.js?v=12-15-17"></script>
+<script src="memo4.js?v=12-15-17"></script>
+<script src="memo5.js?v=12-15-17"></script>
+<script src="memo6.js?v=12-15-17"></script>
 </body>
 </html>
