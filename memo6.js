@@ -21,7 +21,7 @@ function inPoly(p, P) {
 }
 function copyStroke(s, ch) {
   const n = {id: nextId++, ord: s.ord, L: s.L, base: s.base, pr: s.pr, pts: s.pts.map(q => q.slice())};
-  if (s.c) n.c = s.c; if (s.hl) n.hl = true;
+  if (s.c) n.c = s.c; if (s.hl) n.hl = true; if (s.ph) n.ph = s.ph;
   Object.assign(n, ch || {}); calcBB(n); return n;
 }
 
@@ -61,6 +61,7 @@ function selUp(e) {
   if (len * view.s < 8) {                  // トンと押した → いちばん近い線を1本
     const R = 14 / view.s; let best = null, bd = R;
     for (const s of vis) for (const q of s.pts) { const d = Math.hypot(q[0] - P[0][0], q[1] - P[0][1]) - s.base / 2; if (d < bd) { bd = d; best = s; } }
+    if (!best) for (const s of vis) if (s.ph && P[0][0] >= s.bb[0] && P[0][0] <= s.bb[2] && P[0][1] >= s.bb[1] && P[0][1] <= s.bb[3]) best = s;   // 写真は中を押す
     sel = best ? [best] : [];
   } else {
     sel = vis.filter(s => { let n = 0; for (const q of s.pts) if (inPoly(q, P)) n++; return n >= Math.max(1, s.pts.length * 0.6); });
@@ -138,6 +139,7 @@ drawMeas = function (c) {
   if (tool === "select" && liveSel().length) {
     c.save(); c.strokeStyle = "rgba(30,136,255,.35)"; c.lineCap = "round"; c.lineJoin = "round";
     for (const st of sel) {
+      if (st.ph) { c.lineWidth = 6 / s; c.strokeRect(st.bb[0], st.bb[1], st.bb[2] - st.bb[0], st.bb[3] - st.bb[1]); continue; }
       c.lineWidth = st.base * 1.2 + 6 / s;
       c.beginPath(); c.moveTo(st.pts[0][0], st.pts[0][1]); for (const q of st.pts) c.lineTo(q[0], q[1]);
       if (st.pts.length === 1) c.lineTo(st.pts[0][0] + 0.01, st.pts[0][1]);

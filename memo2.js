@@ -61,7 +61,7 @@ function serialize() {
     pages: pages.map(p => ({
       paper: p.paper, scale: p.scale || null,
       layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
-        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; return o; })}))
+        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; return o; })}))
     }))
   };
 }
@@ -73,7 +73,7 @@ function deserialize(d) {
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;
-      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; calcBB(st); p.strokes.push(st);
+      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; calcBB(st); p.strokes.push(st);
     }
     p.strokes.sort((a, b) => a.ord - b.ord);
     return p;
@@ -298,7 +298,7 @@ $("bOpen").onclick = async () => {
 // ===== PDF（見えている線を重ねた1冊。紙の大きさはページごと）=====
 const pn = v => (Math.round(v * 100) / 100).toString();
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map(v => pn(v)).join(" "); };
-function pageOps(pg, hasImg) {
+function pageOps(pg, hasImg, phs) {
   let w, h;
   if (pg.paper.bg) { w = pg.paper.bg.w; h = pg.paper.bg.h; }
   else { const [a, b] = PAPERS[pg.paper.size]; [w, h] = pg.paper.dir === "縦" ? [a * MM, b * MM] : [b * MM, a * MM]; }
@@ -314,8 +314,13 @@ function pageOps(pg, hasImg) {
       for (let j = 0; j * st <= h + 0.01; j++) if ((j % 2 === 0) === major) o.push(`0 ${Y(j * st)} m ${pn(w)} ${Y(j * st)} l S`);
     }
   }
+  // 貼った写真（線より下）
+  for (const ph of phs || []) {
+    const a = ph.st.pts[0], b = ph.st.pts[1];
+    o.push(`q ${pn(b[0] - a[0])} 0 0 ${pn(b[1] - a[1])} ${X(a[0])} ${Y(b[1])} cm /${ph.name} Do Q`);
+  }
   let col = "";
-  const vis = pg.strokes.filter(st => showL[st.L || "hand"]);
+  const vis = pg.strokes.filter(st => !st.ph && showL[st.L || "hand"]);
   const hls = vis.filter(st => st.hl);
   if (hls.length) {
     o.push("q /GSm gs");
@@ -372,14 +377,24 @@ async function makePdf() {
   for (let i = 0; i < n; i++) {
     const pg = pages[i];
     const img = (pg.paper.bg && showL.bg && window.bgJpeg) ? await bgJpeg(pg.paper.bg) : null;
-    const {w, h, ops} = pageOps(pg, !!img);
+    const phs = [];
+    for (const st of pg.strokes) {
+      if (!st.ph || !showL[st.L || "hand"]) continue;
+      const sc = sources[st.ph], bytes = await idbGet(st.ph);
+      if (sc && bytes) phs.push({name: "P" + phs.length, st, bytes, w: sc.w, h: sc.h});
+    }
+    const {w, h, ops} = pageOps(pg, !!img, phs);
     const raw = enc.encode(ops), z = await deflate(raw);
     const data = z || raw;
     const pid = 3 + body.length, cid = pid + 1, iid = img ? pid + 2 : 0;
+    let nx = pid + 2 + (img ? 1 : 0);
+    phs.forEach(ph => ph.obj = nx++);
+    const xo = (img ? `/Im0 ${iid} 0 R ` : "") + phs.map(ph => `/${ph.name} ${ph.obj} 0 R`).join(" ");
     kids.push(pid);
-    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${img ? `/XObject << /Im0 ${iid} 0 R >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> >> >> >>`]);
+    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${xo ? `/XObject << ${xo} >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> >> >> >>`]);
     body.push([`<< /Length ${data.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`, data, "\nendstream"]);
     if (img) body.push([`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`, img.bytes, "\nendstream"]);
+    for (const ph of phs) body.push([`<< /Type /XObject /Subtype /Image /Width ${ph.w} /Height ${ph.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${ph.bytes.length} >>\nstream\n`, ph.bytes, "\nendstream"]);
   }
   objs[1] = [`<< /Type /Pages /Count ${n} /Kids [${kids.map(k => k + " 0 R").join(" ")}] >>`];
   objs.push(...body);

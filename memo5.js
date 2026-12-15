@@ -103,7 +103,7 @@ const SNAP_PX = 30;                            // 吸いつく広さ（画面の
 // 自分で引いた直線・四角・測った点の角（手書きの線は入れない）
 function ownPts() {
   const out = [];
-  for (const st of strokes) if (!st.pr && !st.hl && st.pts.length <= 12) for (const q of st.pts) out.push([q[0], q[1]]);
+  for (const st of strokes) if (!st.pr && !st.hl && !st.ph && st.pts.length <= 12) for (const q of st.pts) out.push([q[0], q[1]]);
   if (poly && poly.pi === pi) for (const q of poly.pts) out.push(q);
   return out;
 }

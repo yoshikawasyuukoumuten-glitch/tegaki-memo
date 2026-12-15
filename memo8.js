@@ -7,7 +7,7 @@ let tabDocs = [], curDoc = null, switching = false;
 const newDocId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function docTitle() {
   if (meta.base || meta.name) return meta.base || meta.name;
-  const s = Object.values(sources || {})[0];
+  const s = Object.values(sources || {}).find(v => v.kind !== "photo");
   if (s && s.name) return s.name.replace(/\.pdf$/i, "");
   return "新しいメモ";
 }
