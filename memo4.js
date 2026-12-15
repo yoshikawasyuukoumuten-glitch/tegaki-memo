@@ -26,6 +26,7 @@ function showMeasBox() {
   h += `<span class="note">図面が実際の大きさのとき：</span>`;
   for (const d of [20, 30, 50, 100, 200]) h += `<button class="sm" data-d="${d}">1/${d}</button>`;
   if (mMode === "area") h += `<button id="mBack">最後の点を<br>消す</button>`;
+  h += `<button id="mKeep">図面に<br>残す</button>`;
   h += `<button id="mClr">測った線を<br>消す</button>`;
   const how = calib ? "分かっている寸法の端から端まで、ペンで線を引いてください。引いたら長さ（mm）を入れます。"
     : mMode === "area" ? "面積：囲みたい所の角を、ペンで順に押していきます。最初の点をもう一度押すと閉じて、面積が出ます。"
@@ -34,6 +35,7 @@ function showMeasBox() {
   $("measBox").innerHTML = h;
   $("mCal").onclick = () => { calib = !calib; if (calib) mMode = "len"; showMeasBox(); };
   $("mClr").onclick = () => { meas = null; poly = null; redraw(); };
+  $("mKeep").onclick = keepMeas;
   $("mLen").onclick = () => { mMode = "len"; poly = null; showMeasBox(); redraw(); };
   $("mArea").onclick = () => { mMode = "area"; calib = false; meas = null; showMeasBox(); redraw(); };
   if ($("mBack")) $("mBack").onclick = () => { if (poly && poly.pts.length) { poly.closed = false; poly.pts.pop(); redraw(); } };
@@ -145,3 +147,78 @@ showPageNo = function () { _showPageNo(); calib = false; if ($("measBox").classL
 
 // 上の帯の高さが変わったら、紙の位置を合わせ直す（ペンの位置がずれないように）
 if (window.ResizeObserver) new ResizeObserver(() => { if (Math.abs(bar.getBoundingClientRect().height - TOP) > 0.5) resize(); }).observe(bar);
+
+
+// ===== 測った線と数字を、寸法の層（青）に残す =====
+// 数字は線で描く字（字のファイルを使わない）。x は 0〜幅、y は 0（上）〜1（下）
+const GLYPH = {
+  "0": [0.85, [[[0,0],[0.6,0],[0.6,1],[0,1],[0,0]]]],
+  "1": [0.6, [[[0.12,0.18],[0.3,0],[0.3,1]]]],
+  "2": [0.85, [[[0,0],[0.6,0],[0.6,0.5],[0,0.5],[0,1],[0.6,1]]]],
+  "3": [0.85, [[[0,0],[0.6,0],[0.6,1],[0,1]], [[0.1,0.5],[0.6,0.5]]]],
+  "4": [0.85, [[[0,0],[0,0.55],[0.6,0.55]], [[0.45,0.2],[0.45,1]]]],
+  "5": [0.85, [[[0.6,0],[0,0],[0,0.5],[0.6,0.5],[0.6,1],[0,1]]]],
+  "6": [0.85, [[[0.6,0],[0,0],[0,1],[0.6,1],[0.6,0.5],[0,0.5]]]],
+  "7": [0.85, [[[0,0.15],[0,0],[0.6,0],[0.6,1]]]],
+  "8": [0.85, [[[0,0],[0.6,0],[0.6,1],[0,1],[0,0]], [[0,0.5],[0.6,0.5]]]],
+  "9": [0.85, [[[0.6,0.5],[0,0.5],[0,0],[0.6,0],[0.6,1],[0,1]]]],
+  ",": [0.35, [[[0.12,0.88],[0.04,1.15]]]],
+  ".": [0.35, [[[0.1,1]]]],
+  "m": [0.8, [[[0,1],[0,0.45],[0.56,0.45],[0.56,1]], [[0.28,0.45],[0.28,1]]]],
+  "²": [0.45, [[[0,0],[0.3,0],[0.3,0.2],[0,0.2],[0,0.4],[0.3,0.4]]]],
+  " ": [0.4, []],
+};
+function textWidth(t) { let w = 0; for (const ch of t) w += (GLYPH[ch] || GLYPH[" "])[0]; return w; }
+// t を、中心 (cx,cy)・字の高さ hgt・向き ang（ラジアン）で、線の点の並びにする
+function textLines(t, cx, cy, hgt, ang) {
+  const out = [], cs = Math.cos(ang), sn = Math.sin(ang);
+  let x = -textWidth(t) / 2;
+  for (const ch of t) {
+    const g = GLYPH[ch] || GLYPH[" "];
+    for (const line of g[1]) out.push(line.map(([u, v]) => {
+      const lx = (x + u) * hgt, ly = (v - 0.5) * hgt;
+      return [cx + lx * cs - ly * sn, cy + lx * sn + ly * cs];
+    }));
+    x += g[0];
+  }
+  return out;
+}
+// 角をとがらせるため、まん中の点を2回入れる
+function toStroke(pts, base) {
+  const P = [];
+  pts.forEach((q, i) => { P.push([q[0], q[1], 0.5]); if (i > 0 && i < pts.length - 1) P.push([q[0], q[1], 0.5]); });
+  const st = {id: nextId++, ord: nextId, L: "dim", base, pr: false, pts: P};
+  calcBB(st); return st;
+}
+const KEEP_H = 9;        // 残す字の高さ（紙の上で 9 ポイント＝約3.2mm）
+function keepMeas() {
+  const k = pageScale();
+  if (!k) { toast("先に縮尺を合わせてください"); return; }
+  const lines = [];
+  if (mMode === "area" && poly && poly.closed && poly.pi === pi) {
+    const P = poly.pts;
+    lines.push(P.concat([P[0]]));
+    let cx = 0, cy = 0; for (const p of P) { cx += p[0]; cy += p[1]; } cx /= P.length; cy /= P.length;
+    const m2 = polyArea(P) * k * k / 1e6;
+    lines.push(...textLines(m2.toFixed(2) + "m²", cx, cy, KEEP_H, 0));
+    poly = null;
+  } else if (mMode === "len" && !calib && meas && meas.pi === pi) {
+    const {a, b} = meas, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+    if (L < 1) return;
+    lines.push([a, b]);
+    const nx = -dy / L * 3, ny = dx / L * 3;
+    lines.push([[a[0] - nx, a[1] - ny], [a[0] + nx, a[1] + ny]], [[b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny]]);
+    let ang = Math.atan2(dy, dx);
+    if (ang > Math.PI / 2) ang -= Math.PI; else if (ang <= -Math.PI / 2) ang += Math.PI;   // 字がさかさにならないように
+    const off = KEEP_H * 0.5 + 2.5;     // 線から少し上に
+    const cx = (a[0] + b[0]) / 2 + Math.sin(ang) * off, cy = (a[1] + b[1]) / 2 - Math.cos(ang) * off;
+    lines.push(...textLines(fmt(L * k), cx, cy, KEEP_H, ang));
+    meas = null;
+  } else { toast(mMode === "area" ? "先に面積を測って、囲みを閉じてください" : "先に長さを測ってください"); return; }
+  const add = lines.map(l => toStroke(l, l.length === 1 ? 1.5 : 0.85));
+  strokes.push(...add); sortStrokes();
+  if (typeof showL === "object") showL.dim = true;
+  pushAction({t: "keep", rem: [], add});
+  redraw();
+  toast("寸法の層（青）に残しました。いらなければ「戻す」で消せます", 5000);
+}
