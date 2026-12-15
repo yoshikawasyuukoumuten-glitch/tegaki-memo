@@ -25,7 +25,7 @@
   button .ic{font-size:19px}
   button.on{background:#333;color:#fff;border-color:#333}
   button:disabled{opacity:.35}
-  #bNew{font-size:12px;min-width:0}
+  #bNew{font-size:12px;min-width:0;display:inline-flex;vertical-align:middle;margin-left:4px}
   #info{margin-left:auto;font-size:13px;color:#555;text-align:right;line-height:1.35;min-width:110px}
   canvas{position:fixed;left:0;top:0;touch-action:none}
   #live{pointer-events:none}
@@ -33,9 +33,25 @@
     border:1px solid #aaa;border-radius:14px;box-shadow:0 3px 12px rgba(0,0,0,.2);touch-action:none}
   #float button{height:60px;min-width:70px;font-size:15px}
   #fGrip{font-size:12px;color:#666;text-align:center;padding:4px 6px;line-height:1.2}
-  #paperBox{display:none;order:9;flex-basis:100%;gap:18px;align-items:center;flex-wrap:wrap;
+  .drop{display:none;order:9;flex-basis:100%;gap:14px;align-items:center;flex-wrap:wrap;
     padding-top:6px;border-top:1px solid #ccc}
-  #paperBox.open{display:flex}
+  .drop.open{display:flex}
+  .drop .note{font-size:13px;color:#555}
+  button.sm{min-width:40px;padding:0 6px}
+  #title{font-size:14px;color:#222;font-weight:bold;display:inline-block;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:20;background:rgba(40,40,40,.92);color:#fff;
+    padding:12px 18px;border-radius:12px;font-size:15px;max-width:86vw;display:none;line-height:1.4}
+  #modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
+  #modal.open{display:flex}
+  #mBox{background:#fff;border-radius:16px;width:min(560px,92vw);max-height:84vh;display:flex;flex-direction:column;
+    box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  #mHead{padding:14px 16px 8px;font-size:18px;font-weight:bold}
+  #mBody{padding:0 16px;overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+  #mBody .lbl{font-size:13px;color:#666;margin:10px 0 4px}
+  #mBody button.it{width:100%;flex-direction:row;justify-content:flex-start;height:auto;min-height:48px;margin:4px 0;
+    padding:8px 12px;text-align:left;font-size:16px}
+  #mBody .yrs{display:flex;gap:6px;flex-wrap:wrap}
+  #mFoot{padding:10px 16px 14px;display:flex;justify-content:flex-end;gap:8px}
   #paperBox .row{display:flex;align-items:center;gap:6px}
   #paperBox .row span{font-size:15px}
   #paperBox .note{font-size:12px;color:#666;margin-top:4px}
@@ -57,17 +73,35 @@
     <button id="bRedo"><span class="ic">↷</span>やり直す</button>
   </div>
   <div class="grp">
+    <button id="bSave"><span class="ic">⤓</span>保存</button>
+    <button id="bFile">ファイル<br>▾</button>
+  </div>
+  <div class="grp">
+    <button id="bPrev" class="sm">◀</button>
+    <button id="bPage">1/1<br>ページ</button>
+    <button id="bNext" class="sm">▶</button>
+  </div>
+  <div class="grp">
     <button id="bPaper">紙<br>A4縦 白紙</button>
     <button id="bFit">全体<br>表示</button>
-    <button id="bClear">白紙に<br>する</button>
   </div>
-<div id="paperBox">
+<div id="fileBox" class="drop">
+    <button id="bNewMemo">新しい<br>メモ</button>
+    <button id="bOpen">開く<br>（ドライブ）</button>
+    <div class="note" id="fileNote"></div>
+  </div>
+<div id="pageBox" class="drop">
+    <button id="bAddPage">後ろに<br>ページを足す</button>
+    <button id="bClear">このページを<br>白紙に</button>
+    <button id="bDelPage">このページを<br>消す</button>
+  </div>
+<div id="paperBox" class="drop">
     <div class="row"><span>大きさ</span><button data-k="size" data-v="A4">A4</button><button data-k="size" data-v="A3">A3</button></div>
     <div class="row"><span>向き</span><button data-k="dir" data-v="縦">縦</button><button data-k="dir" data-v="横">横</button></div>
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="ver">版 12/15-6</span><button id="bNew" style="display:none;height:34px;margin-top:2px;background:#ffe9a8">新しい版に<br>入れ替える</button><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-7</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -76,6 +110,9 @@
 </div>
 <canvas id="cv"></canvas>
 <canvas id="live"></canvas>
+<div id="toast"></div>
+<div id="modal"><div id="mBox"><div id="mHead"></div><div id="mBody"></div><div id="mFoot"><button id="mCancel">やめる</button></div></div></div>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 "use strict";
 // ===== 紙（A4 縦、単位はポイント＝PDF と同じ）=====
@@ -354,14 +391,14 @@ function densify(P, step) {
 }
 
 // ===== 元に戻す・やり直す =====
-function pushAction(a) { undoStack.push(a); redoStack = []; updateButtons(); }
+function pushAction(a) { undoStack.push(a); redoStack = []; updateButtons(); markDirty(); }
 function sortStrokes() { strokes.sort((p, q) => p.ord - q.ord); }
 function applyAction(a, back) {
   const rem = back ? (a.t === "add" ? [a.s] : a.add || []) : (a.t === "add" ? [] : a.rem);
   const add = back ? (a.t === "add" ? [] : a.rem) : (a.t === "add" ? [a.s] : a.add || []);
   const rs = new Set(rem);
   strokes = strokes.filter(s => !rs.has(s)).concat(add);
-  sortStrokes(); redraw();
+  sortStrokes(); redraw(); markDirty();
 }
 function undo() { if (!undoStack.length || cur) return; const a = undoStack.pop(); applyAction(a, true); redoStack.push(a); updateButtons(); }
 function redo() { if (!redoStack.length || cur) return; const a = redoStack.pop(); applyAction(a, false); undoStack.push(a); updateButtons(); }
@@ -525,37 +562,40 @@ $("fGrip").addEventListener("pointerup", () => {
   flPos = [fl.offsetLeft, fl.offsetTop]; localStorage.setItem("tegaki-float", JSON.stringify(flPos));
 });
 $("bFit").onclick = fit;
-$("bPaper").onclick = () => {
-  $("paperBox").classList.toggle("open"); resize();
-};
+function toggleDrop(id) {
+  for (const d of document.querySelectorAll(".drop")) d.classList.toggle("open", d.id === id && !d.classList.contains("open"));
+  resize();
+}
+function closeDrops() { let any = false; for (const d of document.querySelectorAll(".drop.open")) { d.classList.remove("open"); any = true; } if (any) resize(); }
+$("bPaper").onclick = () => toggleDrop("paperBox");
 document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
   const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
-  applyPaper(); fit();
+  applyPaper(); fit(); markDirty();
 });
-cv.addEventListener("pointerdown", () => { if ($("paperBox").classList.contains("open")) { $("paperBox").classList.remove("open"); resize(); } });
+cv.addEventListener("pointerdown", closeDrops);
 $("bClear").onclick = () => {
   if (!strokes.length) return;
   if (!confirm("書いたものを全部消して白紙にしますか？（「戻す」で戻せます）")) return;
-  pushAction({t: "erase", rem: strokes.slice(), add: []}); strokes = []; redraw();
+  pushAction({t: "erase", rem: strokes.slice(), add: []}); strokes = []; redraw(); closeDrops();
 };
 window.addEventListener("resize", () => { resize(); initFloat(); });
-applyPaper(); resize(); fit(); initFloat();
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-6";
+const VER = "12/15-7";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
     const v = (await r.text()).trim();
-    $("bNew").style.display = (r.ok && v && v !== VER) ? "flex" : "none";
+    $("bNew").style.display = (r.ok && v && v !== VER) ? "inline-flex" : "none";
   } catch (e) {}
 }
 $("bNew").onclick = () => {
-  if (strokes.length && !confirm("新しい版に入れ替えると、今書いているものは消えます（まだ保存がありません）。入れ替えますか？")) return;
+  localSave();   // 書きかけは iPad の中に覚えてあるので、入れ替えても消えない
   location.replace(location.pathname + "?v=" + Date.now());
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
+<script src="memo2.js"></script>
 </body>
 </html>
