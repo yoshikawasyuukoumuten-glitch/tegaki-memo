@@ -29,6 +29,10 @@
   #info{margin-left:auto;font-size:13px;color:#555;text-align:right;line-height:1.35;min-width:110px}
   canvas{position:fixed;left:0;top:0;touch-action:none}
   #live{pointer-events:none}
+  #float{position:fixed;z-index:7;display:flex;gap:6px;align-items:center;padding:6px;background:rgba(244,244,244,.95);
+    border:1px solid #aaa;border-radius:14px;box-shadow:0 3px 12px rgba(0,0,0,.2);touch-action:none}
+  #float button{height:60px;min-width:70px;font-size:15px}
+  #fGrip{font-size:12px;color:#666;text-align:center;padding:4px 6px;line-height:1.2}
   #paperBox{display:none;order:9;flex-basis:100%;gap:18px;align-items:center;flex-wrap:wrap;
     padding-top:6px;border-top:1px solid #ccc}
   #paperBox.open{display:flex}
@@ -63,7 +67,12 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="ver">版 12/15-5</span><button id="bNew" style="display:none;height:34px;margin-top:2px;background:#ffe9a8">新しい版に<br>入れ替える</button><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="ver">版 12/15-6</span><button id="bNew" style="display:none;height:34px;margin-top:2px;background:#ffe9a8">新しい版に<br>入れ替える</button><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+</div>
+<div id="float">
+  <div id="fGrip">⠿<br>動かす</div>
+  <button id="fUndo"><span class="ic">↶</span>戻す</button>
+  <button id="fRedo"><span class="ic">↷</span>やり直す</button>
 </div>
 <canvas id="cv"></canvas>
 <canvas id="live"></canvas>
@@ -100,7 +109,7 @@ function drawGrid(c, x0, y0, x1, y1) {
 }
 const INK = "#111";
 const PEN_BASE = [0.8, 1.4, 2.4];       // 細・中・太（ポイント）
-const ERASER_PX = [8, 14, 26];          // 消しゴムの大きさ（画面の点）
+const ERASER_PX = [8, 22, 48];          // 消しゴムの大きさ 小・中・大（画面の点）
 
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const lv = document.getElementById("live"), lctx = lv.getContext("2d");
@@ -111,7 +120,7 @@ let dpr = 1, W = 0, H = 0, TOP = 0;
 let strokes = [];          // {id, ord, base, pr, pts:[[x,y,p]...], bb:[x0,y0,x1,y1]}
 let undoStack = [], redoStack = [];
 let tool = "pen";          // pen / erLine / erPart
-let sizeIdx = 1, usePressure = true;
+let penIdx = 1, erIdx = 1, usePressure = true;
 let view = {s: 1, x: 0, y: 0};
 let nextId = 1;
 
@@ -212,7 +221,7 @@ function penDown(e) {
   if (tool !== "pen") { eraseStart(e); return; }
   smP = e.pointerType === "pen" ? (e.pressure || 0.3) : 0.5;
   const [x, y] = toPage(e.clientX, e.clientY);
-  cur = {id: nextId++, ord: nextId, base: PEN_BASE[sizeIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
+  cur = {id: nextId++, ord: nextId, base: PEN_BASE[penIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
 }
 function penMove(e) {
   if (tool !== "pen") { eraseMove(e); return; }
@@ -278,7 +287,7 @@ function eraseEnd() {
 function showEraser(e) {
   clearLive();
   lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  lctx.beginPath(); lctx.arc(e.clientX, e.clientY - TOP, ERASER_PX[sizeIdx], 0, Math.PI * 2);
+  lctx.beginPath(); lctx.arc(e.clientX, e.clientY - TOP, ERASER_PX[erIdx], 0, Math.PI * 2);
   lctx.lineWidth = 1.5; lctx.strokeStyle = "#e33"; lctx.stroke();
 }
 function distSeg(p, a, b) {
@@ -289,7 +298,7 @@ function distSeg(p, a, b) {
 }
 // 消しゴムが a→b と動いた道すじで消す
 function eraseAt(a, b) {
-  const r = ERASER_PX[sizeIdx] / view.s;
+  const r = ERASER_PX[erIdx] / view.s;
   const bx0 = Math.min(a[0], b[0]) - r, bx1 = Math.max(a[0], b[0]) + r;
   const by0 = Math.min(a[1], b[1]) - r, by1 = Math.max(a[1], b[1]) + r;
   let changed = false;
@@ -357,8 +366,8 @@ function applyAction(a, back) {
 function undo() { if (!undoStack.length || cur) return; const a = undoStack.pop(); applyAction(a, true); redoStack.push(a); updateButtons(); }
 function redo() { if (!redoStack.length || cur) return; const a = redoStack.pop(); applyAction(a, false); undoStack.push(a); updateButtons(); }
 function updateButtons() {
-  document.getElementById("bUndo").disabled = !undoStack.length;
-  document.getElementById("bRedo").disabled = !redoStack.length;
+  for (const id of ["bUndo", "fUndo"]) document.getElementById(id).disabled = !undoStack.length;
+  for (const id of ["bRedo", "fRedo"]) document.getElementById(id).disabled = !redoStack.length;
 }
 
 // ===== 指（動かす・広げる）=====
@@ -392,50 +401,70 @@ function moveGesture() {
 function clampScale(s) { const b = baseScale(); return Math.max(b * 0.5, Math.min(b * 12, s)); }
 
 // ===== 入口 =====
-function isPalm(e) { return e.pointerType === "touch" && (e.width > 80 || e.height > 80); }
 cv.addEventListener("pointerdown", e => {
   e.preventDefault();
-  if (e.pointerType === "touch") {
-    if (penId !== null || isPalm(e)) { ignored.add(e.pointerId); return; }
-    touches.set(e.pointerId, {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY});
-    startGesture(); return;
-  }
+  if (e.pointerType === "touch") return;          // 指は下の touch で受ける
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (penId !== null) return;
   // ペンが来たら、指で動かしている途中でも止める（手のひら対策）
   for (const id of touches.keys()) ignored.add(id);
   touches.clear(); gesture = null;
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   if (e.pointerType === "pen") showPressure(e.pressure);
   penDown(e);
 }, {passive: false});
 cv.addEventListener("pointermove", e => {
   e.preventDefault();
-  if (e.pointerType === "touch") {
-    if (ignored.has(e.pointerId) || !touches.has(e.pointerId)) return;
-    const t = touches.get(e.pointerId); t.x = e.clientX; t.y = e.clientY;
-    moveGesture(); return;
-  }
-  if (e.pointerId === penId) penMove(e);
+  if (e.pointerType !== "touch" && e.pointerId === penId) penMove(e);
 }, {passive: false});
 function endPointer(e) {
-  if (e.pointerType === "touch") {
-    if (ignored.delete(e.pointerId)) return;
-    if (!touches.has(e.pointerId)) return;
-    touches.delete(e.pointerId);
-    if (touches.size === 0) {
-      // 2本指でトンと叩く＝戻す、3本指＝やり直す
-      if (gesture && !gesture.moved && performance.now() - gesture.t0 < 350) {
-        if (gesture.max === 2) undo(); else if (gesture.max === 3) redo();
-      }
-      gesture = null;
-    } else startGesture();
-    return;
-  }
-  if (e.pointerId === penId) penUp(e);
+  if (e.pointerType !== "touch" && e.pointerId === penId) penUp(e);
 }
 cv.addEventListener("pointerup", endPointer);
 cv.addEventListener("pointercancel", endPointer);
+
+// ===== 指：1本で動かす、2本で広げる・縮める。手のひら（大きく触れた所）とペン中の指は無視 =====
+const isFinger = t => t.touchType !== "stylus";
+const isPalmT = t => (t.radiusX || 0) > 45 || (t.radiusY || 0) > 45;
+cv.addEventListener("touchstart", e => {
+  e.preventDefault();
+  let added = false;
+  for (const t of e.changedTouches) {
+    if (!isFinger(t)) continue;
+    if (penId !== null || isPalmT(t)) { ignored.add(t.identifier); continue; }
+    touches.set(t.identifier, {x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY});
+    added = true;
+  }
+  if (added) startGesture();
+}, {passive: false});
+cv.addEventListener("touchmove", e => {
+  e.preventDefault();
+  let moved = false;
+  for (const t of e.changedTouches) {
+    const p = touches.get(t.identifier);
+    if (!p) continue;
+    p.x = t.clientX; p.y = t.clientY; moved = true;
+  }
+  if (moved && gesture) moveGesture();
+}, {passive: false});
+function touchEnd(e) {
+  e.preventDefault();
+  let removed = false;
+  for (const t of e.changedTouches) {
+    if (ignored.delete(t.identifier)) continue;
+    if (touches.delete(t.identifier)) removed = true;
+  }
+  if (!removed) return;
+  if (touches.size === 0) {
+    // 2本指でトンと叩く＝戻す、3本指＝やり直す
+    if (gesture && !gesture.moved && performance.now() - gesture.t0 < 350) {
+      if (gesture.max === 2) undo(); else if (gesture.max === 3) redo();
+    }
+    gesture = null;
+  } else startGesture();
+}
+cv.addEventListener("touchend", touchEnd, {passive: false});
+cv.addEventListener("touchcancel", touchEnd, {passive: false});
 cv.addEventListener("wheel", e => {
   e.preventDefault();
   if (e.ctrlKey) {
@@ -446,9 +475,6 @@ cv.addEventListener("wheel", e => {
   redraw();
 }, {passive: false});
 // Safari の拡大・長押しの虫めがねを止める
-// （ボタンの上では止めない。止めると iPad でボタンが押せないことがある）
-cv.addEventListener("touchstart", e => e.preventDefault(), {passive: false});
-cv.addEventListener("touchmove", e => e.preventDefault(), {passive: false});
 document.addEventListener("gesturestart", e => e.preventDefault());
 document.addEventListener("dblclick", e => e.preventDefault());
 
@@ -461,14 +487,43 @@ function setTool(t) {
   $("bPen").classList.toggle("on", t === "pen");
   $("bErLine").classList.toggle("on", t === "erLine");
   $("bErPart").classList.toggle("on", t === "erPart");
+  showSize();
 }
-function setSize(i) { sizeIdx = i; ["bS1", "bS2", "bS3"].forEach((id, k) => $(id).classList.toggle("on", k === i)); }
+// 太さのボタンは、ペンのときは 細・中・太、消しゴムのときは 小・中・大
+function showSize() {
+  const er = tool !== "pen", idx = er ? erIdx : penIdx;
+  const names = er ? ["消し<br>小", "消し<br>中", "消し<br>大"] : ["細", "中", "太"];
+  ["bS1", "bS2", "bS3"].forEach((id, k) => { $(id).innerHTML = names[k]; $(id).classList.toggle("on", k === idx); });
+}
+function setSize(i) { if (tool === "pen") penIdx = i; else erIdx = i; showSize(); }
 $("bPen").onclick = () => setTool("pen");
 $("bErLine").onclick = () => setTool("erLine");
 $("bErPart").onclick = () => setTool("erPart");
 $("bS1").onclick = () => setSize(0); $("bS2").onclick = () => setSize(1); $("bS3").onclick = () => setSize(2);
 $("bPr").onclick = () => { usePressure = !usePressure; $("bPr").classList.toggle("on", usePressure); $("bPr").innerHTML = "筆圧<br>" + (usePressure ? "あり" : "なし"); };
 $("bUndo").onclick = undo; $("bRedo").onclick = redo;
+$("fUndo").onclick = undo; $("fRedo").onclick = redo;
+// 下の 戻す・やり直す は「動かす」をつかんで好きな所へ（場所は覚える）
+const fl = $("float");
+function placeFloat(x, y) {
+  x = Math.max(4, Math.min(window.innerWidth - fl.offsetWidth - 4, x));
+  y = Math.max(TOP + 4, Math.min(window.innerHeight - fl.offsetHeight - 4, y));
+  fl.style.left = x + "px"; fl.style.top = y + "px";
+  return [x, y];
+}
+let flPos = null;
+try { flPos = JSON.parse(localStorage.getItem("tegaki-float") || "null"); } catch (e) {}
+function initFloat() { const p = flPos || [16, window.innerHeight - fl.offsetHeight - 24]; placeFloat(p[0], p[1]); }
+let flDrag = null;
+$("fGrip").addEventListener("pointerdown", e => {
+  e.preventDefault(); try { $("fGrip").setPointerCapture(e.pointerId); } catch (_) {}
+  flDrag = {dx: e.clientX - fl.offsetLeft, dy: e.clientY - fl.offsetTop};
+});
+$("fGrip").addEventListener("pointermove", e => { if (flDrag) placeFloat(e.clientX - flDrag.dx, e.clientY - flDrag.dy); });
+$("fGrip").addEventListener("pointerup", () => {
+  if (!flDrag) return; flDrag = null;
+  flPos = [fl.offsetLeft, fl.offsetTop]; localStorage.setItem("tegaki-float", JSON.stringify(flPos));
+});
 $("bFit").onclick = fit;
 $("bPaper").onclick = () => {
   $("paperBox").classList.toggle("open"); resize();
@@ -483,11 +538,11 @@ $("bClear").onclick = () => {
   if (!confirm("書いたものを全部消して白紙にしますか？（「戻す」で戻せます）")) return;
   pushAction({t: "erase", rem: strokes.slice(), add: []}); strokes = []; redraw();
 };
-window.addEventListener("resize", () => { resize(); });
-applyPaper(); resize(); fit();
+window.addEventListener("resize", () => { resize(); initFloat(); });
+applyPaper(); resize(); fit(); initFloat();
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-5";
+const VER = "12/15-6";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
