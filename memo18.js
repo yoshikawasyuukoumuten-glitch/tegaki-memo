@@ -7,7 +7,7 @@
 const _keepMeas18 = keepMeas;
 keepMeas = function () {
   const before = new Set(strokes);
-  if (mMode === "mCir") keepCirc(); else _keepMeas18();
+  if (mMode === "circ") keepCirc(); else _keepMeas18();
   const add = strokes.filter(s => !before.has(s));
   if (add.length > 1) { const gid = "dm" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); for (const s of add) s.g = gid; }
 };
@@ -28,11 +28,51 @@ function circText(o) {
   const d = 2 * o.r * k, m2 = Math.PI * o.r * o.r * k * k / 1e6;
   return "直径 " + fmt(d) + " mm　円周 " + fmt(Math.PI * d) + " mm　面積 " + m2.toFixed(2) + " ㎡";
 }
+// 描いてある円：押した所の近くの線を探して、その線にいちばん合う円を求める（手書きの丸でもよい）
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+function strokeAt(p) {
+  let best = null, bd = 14 / view.s;
+  for (const st of strokes) {
+    if (st.ph || !showL[st.L || "hand"]) continue;
+    const P = st.pts;
+    if (P.length === 1) { const d = Math.hypot(p[0] - P[0][0], p[1] - P[0][1]) - st.base / 2; if (d < bd) { bd = d; best = st; } continue; }
+    for (let i = 1; i < P.length; i++) { const d = segDist(p, P[i - 1], P[i]); if (d < bd) { bd = d; best = st; } }
+  }
+  return best;
+}
+function fitCircle(P) {        // いちばん合う円（最小二乗）
+  let sx = 0, sy = 0; for (const q of P) { sx += q[0]; sy += q[1]; } const mx = sx / P.length, my = sy / P.length;
+  let suu = 0, svv = 0, suv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0;
+  for (const q of P) { const u = q[0] - mx, v = q[1] - my; suu += u * u; svv += v * v; suv += u * v; suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u; }
+  const det = suu * svv - suv * suv; if (Math.abs(det) < 1e-9) return null;
+  const b1 = (suuu + suvv) / 2, b2 = (svvv + svuu) / 2;
+  const uc = (b1 * svv - b2 * suv) / det, vc = (suu * b2 - suv * b1) / det;
+  const c = [mx + uc, my + vc]; let r = 0; for (const q of P) r += Math.hypot(q[0] - c[0], q[1] - c[1]); r /= P.length;
+  let e = 0; for (const q of P) e += (Math.hypot(q[0] - c[0], q[1] - c[1]) - r) ** 2;
+  return {c, r, err: Math.sqrt(e / P.length) / r};
+}
+function circleOfStroke(st) {
+  if (st.pts.length === 1) return {c: [st.pts[0][0], st.pts[0][1]], r: st.base / 2, dot: true};     // 黒丸：太さが直径
+  if (st.pts.length < 8) return null;
+  const o = fitCircle(st.pts);
+  if (!o || o.err > 0.12) return null;            // 丸くない線
+  return o;
+}
+function curCircle() { if (!mCir || mCir.pi !== pi) return null; if (mCir.fit) return mCir.fit; return mCir.pts.length === 3 ? circleOf(mCir.pts) : null; }
 const _measDown18 = measDown;
 measDown = function (e) {
-  if (mMode !== "mCir" || calib) return _measDown18(e);
+  if (mMode !== "circ" || calib) return _measDown18(e);
   const raw = toPage(e.clientX, e.clientY), p = snapHit(raw) || raw;
-  if (!mCir || mCir.pi !== pi || mCir.pts.length >= 3) mCir = {pts: [], pi};
+  const st = strokeAt(raw), o = st && circleOfStroke(st);
+  if (o) { mCir = {pts: [], pi, fit: o}; toast(circText(o), 7000); redraw(); return; }     // 描いてある丸を押した
+  if (!mCir || mCir.pi !== pi || mCir.fit || mCir.pts.length >= 3) {
+    if (st) toast("押した線は丸ではないようです。図面の円なら、ふちを3か所押してください", 5000);
+    mCir = {pts: [], pi};
+  }
   mCir.pts.push(p);
   if (mCir.pts.length === 3) {
     const o = circleOf(mCir.pts);
@@ -44,8 +84,8 @@ measDown = function (e) {
 const _drawMeas18 = drawMeas;
 drawMeas = function (c) {
   _drawMeas18(c);
-  if (mMode !== "mCir" || !mCir || mCir.pi !== pi) return;
-  const s = view.s, o = mCir.pts.length === 3 ? circleOf(mCir.pts) : null;
+  if (mMode !== "circ" || !mCir || mCir.pi !== pi) return;
+  const s = view.s, o = curCircle();
   c.save(); c.strokeStyle = c.fillStyle = "#ff7a00"; c.lineWidth = 2 / s;
   if (o) {
     c.beginPath(); c.arc(o.c[0], o.c[1], o.r, 0, Math.PI * 2); c.stroke();
@@ -68,12 +108,12 @@ window.drawMeas = drawMeas;
 function keepCirc() {
   const k = pageScale();
   if (!k) { toast("先に縮尺を合わせてください"); return; }
-  const o = mCir && mCir.pi === pi && mCir.pts.length === 3 ? circleOf(mCir.pts) : null;
-  if (!o) { toast("先に円のふちを3か所押して、円を測ってください"); return; }
+  const o = curCircle();
+  if (!o) { toast("先に、測りたい円の線を押してください"); return; }
   const n = Math.max(36, Math.min(120, Math.round(o.r / 2))), ring = [];
   for (let i = 0; i <= n; i++) { const t = i / n * Math.PI * 2; ring.push([o.c[0] + o.r * Math.cos(t), o.c[1] + o.r * Math.sin(t)]); }
-  const lines = [ring, [[o.c[0] - o.r, o.c[1]], [o.c[0] + o.r, o.c[1]]]];
-  lines.push(...textLines("φ" + fmt(2 * o.r * k), o.c[0], o.c[1] - KEEP_H * 0.5 - 2.5, KEEP_H, 0));
+  const lines = o.dot ? [] : mCir.fit ? [[[o.c[0] - o.r, o.c[1]], [o.c[0] + o.r, o.c[1]]]] : [ring, [[o.c[0] - o.r, o.c[1]], [o.c[0] + o.r, o.c[1]]]];   // 描いてある丸には、円は重ねない
+  lines.push(...textLines("φ" + fmt(2 * o.r * k), o.c[0], o.dot ? o.c[1] - o.r - KEEP_H * 0.5 - 2 : o.c[1] - KEEP_H * 0.5 - 2.5, KEEP_H, 0));
   const add = lines.map(l => toStroke(l, l.length === 1 ? 1.5 : 0.85));
   strokes.push(...add); sortStrokes();
   if (typeof showL === "object") showL.dim = true;
@@ -85,14 +125,14 @@ const _showMeasBox18 = showMeasBox;
 showMeasBox = function () {
   _showMeasBox18();
   const b = document.createElement("button");
-  b.id = "mCirc"; b.textContent = "円"; b.classList.toggle("on", mMode === "mCir" && !calib);
+  b.id = "mCirc"; b.textContent = "円"; b.classList.toggle("on", mMode === "circ" && !calib);
   $("mArea").after(b);
-  b.onclick = () => { mMode = "mCir"; calib = false; meas = null; poly = null; mCir = null; showMeasBox(); redraw(); };
+  b.onclick = () => { mMode = "circ"; calib = false; meas = null; poly = null; mCir = null; showMeasBox(); redraw(); };
   const clr = $("mClr").onclick; $("mClr").onclick = () => { mCir = null; clr(); };
-  if (mMode === "mCir") {
+  if (mMode === "circ") {
     $("mLen").classList.remove("on");
     const notes = $("measBox").querySelectorAll('.note[style*="flex-basis"]');
-    if (notes.length && !calib) notes[notes.length - 1].textContent = "円：円のふち（まわりの線）を、離れた3か所でペンで押すと、円が出て 直径・円周・面積 が出ます。もう一度押すと、測り直しです。";
+    if (notes.length && !calib) notes[notes.length - 1].textContent = "円：描いてある丸（図形の丸・手書きの丸・黒丸）の線をペンで押すと、直径・円周・面積 が出ます。図面 PDF の円は、ふちを離れた3か所押してください。";
   }
 };
 { const _sp = showPage; showPage = function (i) { mCir = null; _sp(i); }; }
