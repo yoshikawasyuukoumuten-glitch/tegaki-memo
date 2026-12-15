@@ -155,6 +155,7 @@
   <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
   <button id="bHl"><span class="ic">🖍</span>蛍光</button>
   <button id="bLine"><span class="ic">／</span>直線</button>
+  <button id="bShape"><span class="ic">△</span>図形</button>
   <button id="bErLine"><span class="ic">⌫</span>消す</button>
   <button id="bSel"><span class="ic">➰</span>選ぶ</button>
   <button id="bMeas"><span class="ic">📏</span>測る</button>
@@ -163,7 +164,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-38</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-39</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -717,7 +718,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-38";
+const VER = "12/15-39";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -732,19 +733,20 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-38"></script>
-<script src="memo3.js?v=12-15-38"></script>
-<script src="memo4.js?v=12-15-38"></script>
-<script src="memo5.js?v=12-15-38"></script>
-<script src="memo6.js?v=12-15-38"></script>
-<script src="memo7.js?v=12-15-38"></script>
-<script src="memo8.js?v=12-15-38"></script>
-<script src="memo9.js?v=12-15-38"></script>
-<script src="memo10.js?v=12-15-38"></script>
-<script src="memo11.js?v=12-15-38"></script>
-<script src="memo12.js?v=12-15-38"></script>
-<script src="memo13.js?v=12-15-38"></script>
-<script src="memo14.js?v=12-15-38"></script>
-<script src="memo15.js?v=12-15-38"></script>
+<script src="memo2.js?v=12-15-39c"></script>
+<script src="memo3.js?v=12-15-39c"></script>
+<script src="memo4.js?v=12-15-39c"></script>
+<script src="memo5.js?v=12-15-39c"></script>
+<script src="memo6.js?v=12-15-39c"></script>
+<script src="memo7.js?v=12-15-39c"></script>
+<script src="memo8.js?v=12-15-39c"></script>
+<script src="memo9.js?v=12-15-39c"></script>
+<script src="memo10.js?v=12-15-39c"></script>
+<script src="memo11.js?v=12-15-39c"></script>
+<script src="memo12.js?v=12-15-39c"></script>
+<script src="memo13.js?v=12-15-39c"></script>
+<script src="memo14.js?v=12-15-39c"></script>
+<script src="memo15.js?v=12-15-39c"></script>
+<script src="memo16.js?v=12-15-39c"></script>
 </body>
 </html>

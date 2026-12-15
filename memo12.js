@@ -76,7 +76,7 @@ drawMeas = function (c) {
   if (!lineCur || lineCur.pi !== pi || !pages[pi].scale) return;
   const k = pages[pi].scale, a = lineCur.a, b = lineCur.b, s = view.s;
   const t = lineShape === "circle" ? "直径 " + fmtMM(2 * Math.hypot(b[0] - a[0], b[1] - a[1]) * k)
-          : lineShape === "dot" ? "" : lineShape === "rect" ? fmtMM(Math.abs(b[0] - a[0]) * k) + " × " + fmtMM(Math.abs(b[1] - a[1]) * k)
+          : lineShape === "dot" ? "" : (lineShape === "rect" || lineShape === "tri") ? fmtMM(Math.abs(b[0] - a[0]) * k) + " × " + fmtMM(Math.abs(b[1] - a[1]) * k)
                                  : fmtMM(Math.hypot(b[0] - a[0], b[1] - a[1]) * k);
   if (!t) return;
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
