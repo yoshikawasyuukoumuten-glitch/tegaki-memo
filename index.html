@@ -25,6 +25,7 @@
   button .ic{font-size:19px}
   button.on{background:#333;color:#fff;border-color:#333}
   button:disabled{opacity:.35}
+  #bNew{font-size:12px;min-width:0}
   #info{margin-left:auto;font-size:13px;color:#555;text-align:right;line-height:1.35;min-width:110px}
   canvas{position:fixed;left:0;top:0;touch-action:none}
   #live{pointer-events:none}
@@ -62,7 +63,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="ver">版 12/15-4</span><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="ver">版 12/15-5</span><button id="bNew" style="display:none;height:34px;margin-top:2px;background:#ffe9a8">新しい版に<br>入れ替える</button><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <canvas id="cv"></canvas>
 <canvas id="live"></canvas>
@@ -484,6 +485,22 @@ $("bClear").onclick = () => {
 };
 window.addEventListener("resize", () => { resize(); });
 applyPaper(); resize(); fit();
+
+// ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
+const VER = "12/15-5";
+async function checkNew() {
+  try {
+    const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
+    const v = (await r.text()).trim();
+    $("bNew").style.display = (r.ok && v && v !== VER) ? "flex" : "none";
+  } catch (e) {}
+}
+$("bNew").onclick = () => {
+  if (strokes.length && !confirm("新しい版に入れ替えると、今書いているものは消えます（まだ保存がありません）。入れ替えますか？")) return;
+  location.replace(location.pathname + "?v=" + Date.now());
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
+checkNew();
 </script>
 </body>
 </html>
