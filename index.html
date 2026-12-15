@@ -28,11 +28,11 @@
   #info{margin-left:auto;font-size:13px;color:#555;text-align:right;line-height:1.35;min-width:110px}
   canvas{position:fixed;left:0;top:0;touch-action:none}
   #live{pointer-events:none}
-  #paperBox{display:none;position:fixed;z-index:6;right:8px;background:#fff;border:1px solid #999;border-radius:12px;
-    padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
-  #paperBox.open{display:block}
-  #paperBox .row{display:flex;align-items:center;gap:6px;margin:6px 0}
-  #paperBox .row span{width:56px;font-size:15px}
+  #paperBox{display:none;order:9;flex-basis:100%;gap:18px;align-items:center;flex-wrap:wrap;
+    padding-top:6px;border-top:1px solid #ccc}
+  #paperBox.open{display:flex}
+  #paperBox .row{display:flex;align-items:center;gap:6px}
+  #paperBox .row span{font-size:15px}
   #paperBox .note{font-size:12px;color:#666;margin-top:4px}
 </style>
 </head>
@@ -56,13 +56,13 @@
     <button id="bFit">全体<br>表示</button>
     <button id="bClear">白紙に<br>する</button>
   </div>
-  <div id="info"><span id="ver">版 12/15-3</span><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
-</div>
 <div id="paperBox">
-  <div class="row"><span>大きさ</span><button data-k="size" data-v="A4">A4</button><button data-k="size" data-v="A3">A3</button></div>
-  <div class="row"><span>向き</span><button data-k="dir" data-v="縦">縦</button><button data-k="dir" data-v="横">横</button></div>
-  <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
-  <div class="note">書いた線は そのまま残ります</div>
+    <div class="row"><span>大きさ</span><button data-k="size" data-v="A4">A4</button><button data-k="size" data-v="A3">A3</button></div>
+    <div class="row"><span>向き</span><button data-k="dir" data-v="縦">縦</button><button data-k="dir" data-v="横">横</button></div>
+    <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
+    <div class="note">書いた線は そのまま残ります</div>
+  </div>
+    <div id="info"><span id="ver">版 12/15-4</span><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <canvas id="cv"></canvas>
 <canvas id="live"></canvas>
@@ -101,7 +101,7 @@ const INK = "#111";
 const PEN_BASE = [0.8, 1.4, 2.4];       // 細・中・太（ポイント）
 const ERASER_PX = [8, 14, 26];          // 消しゴムの大きさ（画面の点）
 
-const cv = document.getElementById("cv"), ctx = cv.getContext("2d", {desynchronized: true});
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
 const lv = document.getElementById("live"), lctx = lv.getContext("2d");
 const bar = document.getElementById("bar");
 let dpr = 1, W = 0, H = 0, TOP = 0;
@@ -470,13 +470,13 @@ $("bPr").onclick = () => { usePressure = !usePressure; $("bPr").classList.toggle
 $("bUndo").onclick = undo; $("bRedo").onclick = redo;
 $("bFit").onclick = fit;
 $("bPaper").onclick = () => {
-  const box = $("paperBox"); box.style.top = (TOP + 6) + "px"; box.classList.toggle("open");
+  $("paperBox").classList.toggle("open"); resize();
 };
 document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
   const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
   applyPaper(); fit();
 });
-cv.addEventListener("pointerdown", () => $("paperBox").classList.remove("open"));
+cv.addEventListener("pointerdown", () => { if ($("paperBox").classList.contains("open")) { $("paperBox").classList.remove("open"); resize(); } });
 $("bClear").onclick = () => {
   if (!strokes.length) return;
   if (!confirm("書いたものを全部消して白紙にしますか？（「戻す」で戻せます）")) return;
