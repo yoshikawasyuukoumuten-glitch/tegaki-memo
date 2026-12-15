@@ -12,7 +12,6 @@ function setShape(v) {
   lineShape = v; localStorage.setItem("tegaki-shape", v);
   if (v !== "line") { lastShape = v; localStorage.setItem("tegaki-shape2", v); }
 }
-function triPts(a, b) { const m = [(a[0] + b[0]) / 2, a[1]]; return [m, [b[0], b[1]], [a[0], b[1]], m]; }   // 上の頂点・下の2つの角
 
 const _setTool16 = setTool;
 setTool = function (t) {
@@ -23,21 +22,37 @@ setTool = function (t) {
 $("bLine").onclick = () => { setShape("line"); setTool("line"); };
 $("bShape").onclick = () => { setShape(lastShape); setTool("line"); };
 
-// 三角を引く
+// 三角を引く（3つの角で決める）：1辺目を引く → 3つ目の角を押す（押したまま動かして、離した所で決まる）
+let triPend = null;      // {a, b, pi}：1辺目ができて、3つ目の角を待っている
+function endTri() { if (triPend) { triPend = null; redraw(); } }
+const _lineDown16 = lineDown;
+lineDown = function (e) {
+  if (lineShape !== "tri") return _lineDown16(e);
+  const raw = toPage(e.clientX, e.clientY);
+  if (triPend && triPend.pi === pi) { lineCur = {a: triPend.a, b: triPend.b, c: snapHit(raw) || raw, pi, third: true}; redraw(); return; }
+  triPend = null; _lineDown16(e);
+};
 const _lineMove16 = lineMove;
 lineMove = function (e) {
   if (lineShape !== "tri" || !lineCur) return _lineMove16(e);
   const raw = toPage(e.clientX, e.clientY);
-  lineCur.b = snapHit(raw) || alignPt(raw, null); redraw();
+  if (lineCur.third) lineCur.c = snapHit(raw) || raw; else lineCur.b = placePt(raw, lineCur.a);
+  redraw();
 };
 const _lineUp16 = lineUp;
 lineUp = function (e) {
   if (lineShape !== "tri") return _lineUp16(e);
   const c = lineCur; lineCur = null; snapMark = null; guide = null;
   if (!c) return;
-  if (Math.abs(c.b[0] - c.a[0]) * view.s < 4 || Math.abs(c.b[1] - c.a[1]) * view.s < 4) { redraw(); return; }
-  const pts = [];
-  triPts(c.a, c.b).forEach((q, i, P) => { pts.push([q[0], q[1], 0.5]); if (i > 0 && i < P.length - 1) pts.push([q[0], q[1], 0.5]); });
+  if (!c.third) {
+    if (Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]) * view.s < 4) { redraw(); return; }
+    triPend = {a: c.a, b: c.b, pi}; redraw();
+    toast("三角：3つ目の角を押してください（押したまま動かして、離した所で決まります）", 4000);
+    return;
+  }
+  triPend = null;
+  const P = [c.a, c.b, c.c, c.a], pts = [];
+  P.forEach((q, i) => { pts.push([q[0], q[1], 0.5]); if (i > 0 && i < P.length - 1) pts.push([q[0], q[1], 0.5]); });
   const st = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: false, pts};
   if (penColor) st.c = penColor;
   if (lineDash) st.d = lineDash;
@@ -46,17 +61,24 @@ lineUp = function (e) {
 };
 const _drawMeas16 = drawMeas;
 drawMeas = function (c) {
-  if (lineCur && lineShape === "tri" && lineCur.pi === pi) {
-    const keep = lineCur; lineCur = null; _drawMeas16(c); lineCur = keep;
-    c.save(); inkStyle(c, penColor || colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
-    if (lineDash) c.setLineDash(dashFor(lineDash, PEN_BASE[penIdx]));
-    const P = triPts(keep.a, keep.b);
-    c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) c.lineTo(q[0], q[1]); c.closePath(); c.stroke(); c.restore();
-    return;
-  }
+  const third = lineCur && lineCur.third && lineCur.pi === pi;
+  const keep = lineCur; if (third) lineCur = null;
   _drawMeas16(c);
+  lineCur = keep;
+  if (lineShape !== "tri") return;
+  let P = null;
+  if (third) P = [keep.a, keep.b, keep.c, keep.a];
+  else if (!lineCur && triPend && triPend.pi === pi) P = [triPend.a, triPend.b];
+  if (!P) return;
+  c.save(); inkStyle(c, penColor || colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
+  if (lineDash) c.setLineDash(dashFor(lineDash, PEN_BASE[penIdx]));
+  c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) c.lineTo(q[0], q[1]); c.stroke();
+  if (!third) { c.setLineDash([]); c.fillStyle = "#18a058"; for (const q of P) { c.beginPath(); c.arc(q[0], q[1], 4 / view.s, 0, Math.PI * 2); c.fill(); } }
+  c.restore();
 };
 window.drawMeas = drawMeas;
+{ const _st = setTool; setTool = function (t) { triPend = null; _st(t); }; }
+{ const _sp = showPage; showPage = function (i) { triPend = null; _sp(i); }; }
 
 // 設定の行：直線のときは 直線だけ、図形のときは 四角・三角・丸・黒丸
 const _showLineBox16 = showLineBox;
@@ -73,9 +95,9 @@ showLineBox = function () {
   sp.style.cssText = "display:flex;gap:5px;align-items:center";
   sp.innerHTML = SHAPES.map(([v, n]) => `<button class="${lineShape === v ? "on" : ""}" data-shape="${v}">${n}</button>`).join("");
   box.prepend(sp);
-  sp.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => { setShape(b.dataset.shape); showLineBox(); setTool("line"); });
+  sp.querySelectorAll("[data-shape]").forEach(b => b.onclick = () => { triPend = null; setShape(b.dataset.shape); showLineBox(); setTool("line"); });
   if (note && lineShape === "rect") note.textContent = "四角：角から、ななめ向かいの角まで引くと、四角になります（今の層の色・太さ・線の種類）。角は図面の交点や線の端に吸いつきます。";
-  if (note && lineShape === "tri") note.textContent = "三角：左上から右下へ、四角を引くように引くと、上がとがった三角になります（下から上へ引くと、さかさまの三角）。";
+  if (note && lineShape === "tri") note.textContent = "三角：①1つ目の辺を引く（角から角へ）→ ②3つ目の角を押す。押したまま動かすと形が見え、離した所で決まります。角は図面の交点や線の端に吸いつきます。";
 };
 if (typeof HINTS !== "undefined") HINTS.line = "直線・図形：上の行で形と線の種類を選んで、ペンで引きます。";
 
