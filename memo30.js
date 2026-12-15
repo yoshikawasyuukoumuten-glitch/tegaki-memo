@@ -40,7 +40,7 @@ function sashLines(o) {
       panel(s0 - 20 + dir * w, s1 + 20 + dir * w, n1, n2, "dot");
       const y = kata ? 130 : 110, a0 = mid - dir * w * 0.2, a1 = mid + dir * w * 0.2;
       L([a0, y], [a1, y], 0.5); L([a1, y], [a1 - dir * 50, y + 35], 0.5); L([a1, y], [a1 - dir * 50, y - 35], 0.5);
-    } else if (o.type === "引違い戸") { panel(s0, mid + 25, -t * 0.5 + 2, -t * 0.5 + 22); panel(mid - 25, s1, -t * 0.5 - 22, -t * 0.5 - 2); }
+    } else if (o.type === "引違い戸") {   // 12/16 決定：重なり 30・2枚は壁の真ん中（すき間4）・床に Vレール2本 panel(s0, mid + 25, -t * 0.5 + 2, -t * 0.5 + 22); panel(mid - 25, s1, -t * 0.5 - 22, -t * 0.5 - 2); }
     else if (o.type === "折れ戸") { const k = Math.min(w * 0.2, 180); PL([[s0, 0], [s0 + w / 4, k], [mid, 0], [mid + w / 4, k], [s1, 0]], 0.9); }
   } else if (o.cat === "木製建具") {
     // 木枠の決まり（261203_木枠の決まり_決定版.md、甲賀邸）：枠 見付24・見込み 壁＋20（チリ10）、戸 35、軌跡は点線。W は開口（枠の外から外）
@@ -66,13 +66,13 @@ function sashLines(o) {
       leaf([[h, 0], [h + sg * D, 0], [h + sg * D, lw], [h, lw]]);
       darc(h, 0, lw, Math.PI / 2, r ? Math.PI : 0);
     } else if (o.type === "両開き") {
-      const hw = lw / 2;
+      const hw = lw / 2 - 1.5;   // 12/16 決定：突き合わせ・すき間 3
       leaf([[L0, 0], [L0 + D, 0], [L0 + D, hw], [L0, hw]]); darc(L0, 0, hw, Math.PI / 2, 0);
       leaf([[L1, 0], [L1 - D, 0], [L1 - D, hw], [L1, hw]]); darc(L1, 0, hw, Math.PI / 2, Math.PI);
     } else if (o.type === "引違い戸") {
       const c = -t / 2;
-      leaf([[L0, c + 2], [mid + 20, c + 2], [mid + 20, c + 2 + D], [L0, c + 2 + D]]);
-      leaf([[mid - 20, c - 2], [L1, c - 2], [L1, c - 2 - D], [mid - 20, c - 2 - D]]);
+      leaf([[L0, c + 2], [mid + 15, c + 2], [mid + 15, c + 2 + D], [L0, c + 2 + D]]);
+      leaf([[mid - 15, c - 2], [L1, c - 2], [L1, c - 2 - D], [mid - 15, c - 2 - D]]);
     } else if (o.type === "引込み戸") {
       const dir = o.hinge ? 1 : -1, c = -t / 2;
       leaf([[L0 - 10, c - D / 2], [L1 + 10, c - D / 2], [L1 + 10, c + D / 2], [L0 - 10, c + D / 2]]);
