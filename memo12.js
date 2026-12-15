@@ -98,7 +98,7 @@ function copySel() {
   const neu = old.map(s => {
     const n = copyStroke(s);
     n.pts = s.pts.map(q => [q[0] + d, q[1] + d, q[2]]); n.ord = nextId++ + 0.5; calcBB(n);
-    if (s.g) n.g = gmap[s.g] || (gmap[s.g] = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+    if (s.g) n.g = gmap[s.g] || (gmap[s.g] = (String(s.g).startsWith("dm") ? "dm" : "g") + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     return n;
   });
   strokes.push(...neu); sortStrokes();
