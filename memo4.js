@@ -195,7 +195,7 @@ function toStroke(pts, base) {
   const st = {id: nextId++, ord: nextId, L: "dim", base, pr: false, pts: P};
   calcBB(st); return st;
 }
-const KEEP_H = 9;        // 残す字の高さ（紙の上で 9 ポイント＝約3.2mm）
+let KEEP_H = Number(localStorage.getItem("tegaki-keeph")) || 9;        // 残す字の高さ（紙の上で 9 ポイント＝約3.2mm）
 function keepMeas() {
   const k = pageScale();
   if (!k) { toast("先に縮尺を合わせてください"); return; }
@@ -214,8 +214,8 @@ function keepMeas() {
     const nx = -dy / L * 3, ny = dx / L * 3;
     lines.push([[a[0] - nx, a[1] - ny], [a[0] + nx, a[1] + ny]], [[b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny]]);
     let ang = Math.atan2(dy, dx);
-    if (ang > Math.PI / 2) ang -= Math.PI; else if (ang <= -Math.PI / 2) ang += Math.PI;   // 字がさかさにならないように
-    const off = KEEP_H * 0.5 + 2.5;     // 線から少し上に
+    if (ang >= Math.PI / 2 - 1e-6) ang -= Math.PI; else if (ang < -Math.PI / 2 - 1e-6) ang += Math.PI;   // 字がさかさにならないように。たての線は 下から上へ読む向きで、線の左に書く
+    const off = KEEP_H * 0.68 + 2.5;    // 線から少し上に（「,」の下の出っぱりが線にさわらないように）
     const cx = (a[0] + b[0]) / 2 + Math.sin(ang) * off, cy = (a[1] + b[1]) / 2 - Math.cos(ang) * off;
     lines.push(...textLines(fmt(L * k), cx, cy, KEEP_H, ang));
     meas = null;
