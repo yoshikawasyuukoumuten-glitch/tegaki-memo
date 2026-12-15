@@ -38,6 +38,13 @@
   .drop.open{display:flex}
   .drop .note{font-size:13px;color:#555}
   button.sm{min-width:40px;padding:0 6px}
+  #tabs{order:8;flex-basis:100%;display:flex;gap:6px;overflow-x:auto;padding-top:6px;border-top:1px solid #ccc;scrollbar-width:none}
+  #tabs .tab{display:flex;align-items:stretch;border:1px solid #aaa;border-radius:10px;background:#e8e8e8;flex:0 0 auto;max-width:260px}
+  #tabs .tab.on{background:#fff;border-color:#333;box-shadow:inset 0 -3px 0 #1e88ff}
+  #tabs .tab button{border:none;background:transparent;height:40px;min-width:0;font-size:14px;flex-direction:row;gap:4px}
+  #tabs .tab .tn{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  #tabs .tab .tx{color:#888;font-size:18px;padding:0 10px}
+  #tabs .tadd{height:40px;min-width:44px;font-size:22px}
   #layerBox .ly{display:flex;align-items:center;gap:4px;padding-right:10px;border-right:1px solid #ddd}
   #layerBox .ly:last-child{border-right:none}
   #layerBox button.sel{min-width:96px}
@@ -99,8 +106,9 @@
     <button id="bPaper">紙<br>A4縦 白紙</button>
     <button id="bFit">全体<br>表示</button>
   </div>
+<div id="tabs"></div>
 <div id="fileBox" class="drop">
-    <button id="bNewMemo">新しい<br>メモ</button>
+    <button id="bNewMemo">新しいメモ<br>（タブを足す）</button>
     <button id="bOpen">開く<br>（ドライブ）</button>
     <button id="bImportDrive">図面PDFを<br>ドライブから</button>
     <button id="bImport">図面PDFを<br>iPad・ファイルから</button>
@@ -123,7 +131,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-19</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-20</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -658,7 +666,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-19";
+const VER = "12/15-20";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -673,11 +681,12 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-19"></script>
-<script src="memo3.js?v=12-15-19"></script>
-<script src="memo4.js?v=12-15-19"></script>
-<script src="memo5.js?v=12-15-19"></script>
-<script src="memo6.js?v=12-15-19"></script>
-<script src="memo7.js?v=12-15-19"></script>
+<script src="memo2.js?v=12-15-20"></script>
+<script src="memo3.js?v=12-15-20"></script>
+<script src="memo4.js?v=12-15-20"></script>
+<script src="memo5.js?v=12-15-20"></script>
+<script src="memo6.js?v=12-15-20"></script>
+<script src="memo7.js?v=12-15-20"></script>
+<script src="memo8.js?v=12-15-20"></script>
 </body>
 </html>
