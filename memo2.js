@@ -59,7 +59,7 @@ function serialize() {
     kind: "手書きメモ", ver: 2, app: VER, name: meta.name || "", site: meta.site || "", saved: new Date().toISOString(),
     sources,
     pages: pages.map(p => ({
-      paper: p.paper,
+      paper: p.paper, scale: p.scale || null,
       layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
         strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); return {b: st.base, pr: st.pr ? 1 : 0, p: a}; })}))
     }))
@@ -69,6 +69,7 @@ function deserialize(d) {
   if (!d || d.kind !== "手書きメモ" || !Array.isArray(d.pages)) throw new Error("手書きメモの元データではありません");
   return d.pages.map(pg => {
     const p = newPage(pg.paper);
+    if (pg.scale) p.scale = pg.scale;
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;

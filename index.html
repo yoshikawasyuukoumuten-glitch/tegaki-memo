@@ -69,6 +69,7 @@
     <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
     <button id="bErLine"><span class="ic">⌫</span>線ごと消す</button>
     <button id="bErPart"><span class="ic">◌</span>こすって消す</button>
+    <button id="bMeas"><span class="ic">📏</span>測る</button>
   </div>
   <div class="grp">
     <button id="bS1">細</button><button id="bS2" class="on">中</button><button id="bS3">太</button>
@@ -102,6 +103,7 @@
     <div class="note" id="fileNote"></div>
   </div>
 <div id="layerBox" class="drop"></div>
+<div id="measBox" class="drop"></div>
 <div id="pageBox" class="drop">
     <button id="bAddPage">後ろに<br>ページを足す</button>
     <button id="bClear">この層を<br>白紙に</button>
@@ -113,7 +115,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-8</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-9</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -186,7 +188,9 @@ let nextId = 1;
 // ===== 画面の大きさ =====
 function resize() {
   dpr = window.devicePixelRatio || 1;
+  const oldTop = TOP;
   TOP = bar.getBoundingClientRect().height;
+  if (oldTop) view.y -= TOP - oldTop;   // 帯の高さが変わっても、紙は画面の同じ所に置いたまま
   W = window.innerWidth; H = window.innerHeight - TOP;
   for (const c of [cv, lv]) {
     c.style.top = TOP + "px"; c.style.width = W + "px"; c.style.height = H + "px";
@@ -261,6 +265,7 @@ function redraw() {
     inkStyle(ctx, colorOf(st.L)); drawStroke(ctx, st);
   }
   ctx.restore();
+  if (window.drawMeas) drawMeas(ctx);
   if (cur) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
     for (let k = 1; k < cur.pts.length; k++) drawPiece(ctx, cur, k); ctx.restore(); }
   document.getElementById("zoom").textContent = Math.round(view.s / baseScale() * 100) + "%";
@@ -278,12 +283,14 @@ function calcBB(st) {
 let cur = null, penId = null, smP = 0.3;
 function penDown(e) {
   penId = e.pointerId;
+  if (tool === "measure") { measDown(e); return; }
   if (tool !== "pen") { eraseStart(e); return; }
   smP = e.pointerType === "pen" ? (e.pressure || 0.3) : 0.5;
   const [x, y] = toPage(e.clientX, e.clientY);
   cur = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
 }
 function penMove(e) {
+  if (tool === "measure") { measMove(e); return; }
   if (tool !== "pen") { eraseMove(e); return; }
   if (!cur) return;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
@@ -309,6 +316,7 @@ function penMove(e) {
   }
 }
 function penUp(e) {
+  if (tool === "measure") { measUp(e); penId = null; return; }
   if (tool !== "pen") { eraseEnd(e); penId = null; return; }
   clearLive();
   if (cur) {
@@ -548,6 +556,7 @@ function setTool(t) {
   $("bPen").classList.toggle("on", t === "pen");
   $("bErLine").classList.toggle("on", t === "erLine");
   $("bErPart").classList.toggle("on", t === "erPart");
+  $("bMeas").classList.toggle("on", t === "measure");
   showSize();
 }
 // 太さのボタンは、ペンのときは 細・中・太、消しゴムのときは 小・中・大
@@ -590,13 +599,13 @@ function toggleDrop(id) {
   for (const d of document.querySelectorAll(".drop")) d.classList.toggle("open", d.id === id && !d.classList.contains("open"));
   resize();
 }
-function closeDrops() { let any = false; for (const d of document.querySelectorAll(".drop.open")) { d.classList.remove("open"); any = true; } if (any) resize(); }
+function closeDrops(keep) { let any = false; for (const d of document.querySelectorAll(".drop.open")) { if (d.id === keep) continue; d.classList.remove("open"); any = true; } if (any) resize(); }
 $("bPaper").onclick = () => { if (paper.bg) { toast("図面のページは、図面の大きさのままです"); return; } toggleDrop("paperBox"); };
 document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
   const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
   applyPaper(); fit(); markDirty();
 });
-cv.addEventListener("pointerdown", closeDrops);
+cv.addEventListener("pointerdown", () => closeDrops(tool === "measure" ? "measBox" : null));
 $("bClear").onclick = () => {
   const nm = (LAYERS.find(l => l.id === activeL) || {}).name;
   const mine = strokes.filter(st => (st.L || "hand") === activeL);
@@ -607,7 +616,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-8";
+const VER = "12/15-9";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -622,7 +631,8 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-8"></script>
-<script src="memo3.js?v=12-15-8"></script>
+<script src="memo2.js?v=12-15-9"></script>
+<script src="memo3.js?v=12-15-9"></script>
+<script src="memo4.js?v=12-15-9"></script>
 </body>
 </html>
