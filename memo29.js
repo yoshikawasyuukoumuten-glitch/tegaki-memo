@@ -1,7 +1,7 @@
 "use strict";
 // 手書きメモ 29段目（試し）：選んだ直線を伸ばす・縮める
 // 「選ぶ」で まっすぐな線を1本だけ選ぶと、両はしにオレンジの丸が出る。引っぱると、向きはそのままで、その はしだけ伸び縮みする。
-// 方眼に合わせるときは、方眼の線・図面の線の交点・端に合わせる（線の向きの上で）。縮尺があれば長さを出す。
+// 方眼に合わせるときは、ほかの線と交わる所・ほかの線の端（近ければ先に）→ 方眼の線 に合わせる（線の向きの上で）。縮尺があれば長さを出す。
 
 let lext = null;     // {st, fix, idx, u, orig, len}
 function selLine() {
@@ -17,9 +17,41 @@ function selLine() {
 // 1本の直線を選んでいるときは、横だけ・縦だけ の四角は出さない（はしの丸を使う）
 { const _sh = stretchHandles; stretchHandles = function () { return selLine() ? null : _sh(); }; }
 
+// 線をのばした先で、ほかの線と交わる所・ほかの線の端（線の向きの上）の t を集める（12/15-58）
+function lextCands(L) {
+  const out = [], u = L.u, f = L.fix;
+  const hit = (x1, y1, x2, y2) => {
+    const dx = x2 - x1, dy = y2 - y1, den = u[0] * dy - u[1] * dx;
+    if (Math.abs(den) < 1e-9) return;
+    const t = ((x1 - f[0]) * dy - (y1 - f[1]) * dx) / den, v = ((x1 - f[0]) * u[1] - (y1 - f[1]) * u[0]) / den;
+    if (v >= -1e-6 && v <= 1 + 1e-6 && t > 0) out.push(t);
+  };
+  for (const st of strokes) {
+    if (st === L.st || st.ph || st.hl || !showL[st.L || "hand"]) continue;
+    const P = st.pts;
+    if (st.fl) { for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; hit(a[0], a[1], b[0], b[1]); } continue; }
+    if (P.length > 400) continue;
+    for (let i = 1; i < P.length; i++) hit(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]);
+    if (!st.pr && P.length <= 12) for (const q of P) {           // 端・角が線の向きの近くにあれば、その真横
+      const t = (q[0] - f[0]) * u[0] + (q[1] - f[1]) * u[1], d = Math.abs((q[0] - f[0]) * u[1] - (q[1] - f[1]) * u[0]);
+      if (t > 0 && d * view.s < 10) out.push(t);
+    }
+  }
+  const S = paper.bg && typeof segsHere === "function" ? segsHere() : null;
+  if (S) { let n = 0; for (const g of S.segs) { hit(g[0], g[1], g[2], g[3]); if (++n > 20000) break; } }
+  return out;
+}
 function lextTarget(p) {
   const L = lext;
   let q = p;
+  if (snapX) {
+    // まず、近くの交点・線の端（画面で 24 ピクセルまで）
+    const tp = (p[0] - L.fix[0]) * L.u[0] + (p[1] - L.fix[1]) * L.u[1];
+    if (!L.cands) L.cands = lextCands(L);
+    let bt = null, bd = 24 / view.s;
+    for (const t of L.cands) { const d = Math.abs(t - tp); if (d < bd) { bd = d; bt = t; } }
+    if (bt != null) { const r = [L.fix[0] + L.u[0] * bt, L.fix[1] + L.u[1] * bt]; snapMark = {p: r, pi}; return r; }
+  }
   if (snapX) {
     const g = typeof moveNode === "function" ? moveNode(p) : null;
     if (g) {
