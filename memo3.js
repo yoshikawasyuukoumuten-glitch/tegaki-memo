@@ -188,8 +188,13 @@ function showLayers() {
   });
   $("layerBox").querySelectorAll("[data-eye]").forEach(b => b.onclick = () => {
     const id = b.dataset.eye;
-    if (id === activeL && showL[id]) { toast("書いている層は隠せません。先に別の層を選んでください"); return; }
-    showL[id] = !showL[id]; showLayers(); redraw(); localSave();
+    showL[id] = !showL[id];
+    if (id === activeL && !showL[id]) {     // 書いている層を隠したら、書く層を見えている別の層に変える
+      const next = LAYERS.find(L => L.id !== id && showL[L.id]) || LAYERS.find(L => L.id !== id);
+      activeL = next.id; showL[activeL] = true;
+      toast(LAYERS.find(L => L.id === id).name + "を隠しました。これからは「" + next.name + "」の層に書きます", 5000);
+    }
+    showLayers(); redraw(); localSave();
   });
 }
 $("bLayer").onclick = () => { showLayers(); toggleDrop("layerBox"); };
