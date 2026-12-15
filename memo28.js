@@ -1,9 +1,11 @@
 "use strict";
 // 手書きメモ 28段目（試し）：「設備」を選んだら、書き込む層も「設備」にする
-// 電気・水道・空調 → 設備の層。木造（柱・間柱）→ 手書きの層（黒）。
+// 電気・水道・空調 → 設備の層。木造（柱・間柱）→ 手書きの層（黒）。測る → 寸法の層。
 function equipLayer() {
-  if (tool !== "equip") return;
-  const want = eqCat === "木造" ? "hand" : "equip";
+  let want;
+  if (tool === "equip") want = eqCat === "木造" ? "hand" : "equip";
+  else if (tool === "measure") want = "dim";          // 測る → 寸法の層（12/15-55）
+  else return;
   if (activeL === want) return;
   activeL = want; showL[want] = true;
   if (window.showLayers) showLayers();
