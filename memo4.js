@@ -5,6 +5,7 @@
 const PT_MM = 25.4 / 72;          // 紙の上の1ポイント＝0.3528mm
 let meas = null;                   // {a:[x,y], b:[x,y], pi}
 let calib = false;                 // 次に引く線で縮尺を合わせる
+let mSnap = localStorage.getItem("tegaki-snap") !== "0";   // 角度を合わせる（0・30・45・60・90度…）
 let mMode = "len";                 // len＝長さ / area＝面積
 let poly = null;                   // 面積：{pts:[[x,y]...], closed, pi}
 const fmt = v => Math.round(v).toLocaleString("ja-JP");
@@ -21,6 +22,7 @@ function showMeasBox() {
   const ok = !!pageScale();
   let h = ok ? `<div class="note" style="font-size:16px;color:#fff;background:#18a058;padding:6px 10px;border-radius:8px">✔ 縮尺完了　${scaleText().replace("このページの縮尺：", "")}</div>`
              : `<div class="note" style="font-size:15px;color:#b00">${scaleText()}</div>`;
+  h += `<button id="mSnap" class="${mSnap ? "on" : ""}">${mSnap ? "角度<br>合わせる" : "角度<br>自在"}</button>`;
   h += `<button id="mLen" class="${mMode === "len" ? "on" : ""}">長さ</button><button id="mArea" class="${mMode === "area" ? "on" : ""}">面積</button>`;
   h += `<button id="mCal" class="${calib ? "on" : ""}">2点で<br>縮尺を合わせる</button>`;
   h += `<span class="note">図面が実際の大きさのとき：</span>`;
@@ -36,6 +38,7 @@ function showMeasBox() {
   $("mCal").onclick = () => { calib = !calib; if (calib) mMode = "len"; showMeasBox(); };
   $("mClr").onclick = () => { meas = null; poly = null; redraw(); };
   $("mKeep").onclick = keepMeas;
+  $("mSnap").onclick = () => { mSnap = !mSnap; localStorage.setItem("tegaki-snap", mSnap ? "1" : "0"); showMeasBox(); };
   $("mLen").onclick = () => { mMode = "len"; poly = null; showMeasBox(); redraw(); };
   $("mArea").onclick = () => { mMode = "area"; calib = false; meas = null; showMeasBox(); redraw(); };
   if ($("mBack")) $("mBack").onclick = () => { if (poly && poly.pts.length) { poly.closed = false; poly.pts.pop(); redraw(); } };
@@ -62,13 +65,13 @@ function measDown(e) {
         poly.closed = true;
         const k = pageScale();
         toast(k ? "面積 " + areaText() : "このページはまだ縮尺を合わせていません", 6000);
-      } else poly.pts.push(p);
+      } else poly.pts.push(snapPt(poly.pts[poly.pts.length - 1], p));
     }
     redraw(); return;
   }
   meas = {a: p, b: p, pi}; redraw();
 }
-function measMove(e) { if (!meas || (mMode === "area" && !calib)) return; meas.b = toPage(e.clientX, e.clientY); redraw(); }
+function measMove(e) { if (!meas || (mMode === "area" && !calib)) return; meas.b = snapPt(meas.a, toPage(e.clientX, e.clientY)); redraw(); }
 function polyArea(P) { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; }
 function polyLen(P, closed) { let l = 0; for (let i = 1; i < P.length; i++) l += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (closed && P.length > 2) l += Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]); return l; }
 function areaText() {
@@ -108,7 +111,7 @@ function drawMeas(c) {
   c.beginPath(); c.moveTo(a[0] - nx, a[1] - ny); c.lineTo(a[0] + nx, a[1] + ny); c.moveTo(b[0] - nx, b[1] - ny); c.lineTo(b[0] + nx, b[1] + ny); c.stroke();
   // 長さの字（画面の大きさで決まった大きさ）
   const len = Math.hypot(dx, dy), k = pageScale();
-  const label = calib ? "縮尺合わせ" : (k ? fmt(len * k) + " mm" : "縮尺が未設定");
+  const label = (calib ? "縮尺合わせ" : (k ? fmt(len * k) + " mm" : "縮尺が未設定")) + "　" + angleOf(a, b) + "°";
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const mx = (a[0] + b[0]) / 2 * s + view.x, my = (a[1] + b[1]) / 2 * s + view.y;
   c.font = "bold 18px -apple-system, sans-serif";
@@ -222,3 +225,18 @@ function keepMeas() {
   redraw();
   toast("寸法の層（青）に残しました。いらなければ「戻す」で消せます", 5000);
 }
+
+
+// ===== 角度を合わせる：0・30・45・60・90度（と、その向こう側）の中でいちばん近い向きにそろえる =====
+const SNAP_DEG = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
+function snapPt(a, p) {
+  if (!mSnap) return p;
+  const dx = p[0] - a[0], dy = p[1] - a[1], L = Math.hypot(dx, dy);
+  if (!L) return p;
+  let deg = (Math.atan2(-dy, dx) * 180 / Math.PI + 360) % 360;     // 紙の上で、右が0度・上が90度
+  let best = 0, bd = 999;
+  for (const d of SNAP_DEG.concat([360])) { const e = Math.abs(deg - d); if (e < bd) { bd = e; best = d; } }
+  const r = best * Math.PI / 180, len = L * Math.cos(bd * Math.PI / 180);
+  return [a[0] + Math.cos(r) * len, a[1] - Math.sin(r) * len];
+}
+function angleOf(a, b) { const d = Math.round((Math.atan2(-(b[1] - a[1]), b[0] - a[0]) * 180 / Math.PI + 360) % 180); return d > 90 ? 180 - d : d; }
