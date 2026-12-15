@@ -75,8 +75,10 @@ drawMeas = function (c) {
   _drawMeas12(c);
   if (!lineCur || lineCur.pi !== pi || !pages[pi].scale) return;
   const k = pages[pi].scale, a = lineCur.a, b = lineCur.b, s = view.s;
-  const t = lineShape === "rect" ? fmtMM(Math.abs(b[0] - a[0]) * k) + " × " + fmtMM(Math.abs(b[1] - a[1]) * k)
+  const t = lineShape === "circle" ? "直径 " + fmtMM(2 * Math.hypot(b[0] - a[0], b[1] - a[1]) * k)
+          : lineShape === "dot" ? "" : lineShape === "rect" ? fmtMM(Math.abs(b[0] - a[0]) * k) + " × " + fmtMM(Math.abs(b[1] - a[1]) * k)
                                  : fmtMM(Math.hypot(b[0] - a[0], b[1] - a[1]) * k);
+  if (!t) return;
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const x = view.x + b[0] * s + 14, y = view.y + b[1] * s - 14;
   c.font = "bold 16px sans-serif"; const w = c.measureText(t).width;
