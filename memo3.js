@@ -109,9 +109,12 @@ $("fImport").onchange = async () => {
   const f = $("fImport").files[0]; $("fImport").value = "";
   if (!f) return;
   closeDrops();
+  importPdf(new Uint8Array(await f.arrayBuffer()), f.name);
+};
+async function importPdf(bytes, fname) {
+  const f = {name: fname};
   toast("図面を読み込んでいます…", 60000);
   try {
-    const bytes = new Uint8Array(await f.arrayBuffer());
     const id = "src" + Date.now();
     await idbPut(id, bytes);
     const doc = await getDoc(id);
@@ -132,6 +135,42 @@ $("fImport").onchange = async () => {
     applyPaper(); fit(); showPageNo(); markDirty(); showLayers();
     toast("「" + f.name + "」を読み込みました（" + n + "ページ）" + (empty ? "" : "。今のページの後ろに入れました"), 6000);
   } catch (e) { toast("読み込めませんでした：" + e.message, 8000); }
+}
+
+// ===== ドライブから図面PDFを選ぶ（現場のフォルダの中を見ていく）=====
+$("bImportDrive").onclick = async () => {
+  if (busy) return;
+  try { await getToken(); } catch (e) { toast(e.message); return; }
+  closeDrops();
+  const site = await pickSite("どの現場の図面ですか");
+  if (!site) return;
+  const stack = [site];
+  const p = openModal("図面PDFを選ぶ");
+  const show = async () => {
+    const cur = stack[stack.length - 1];
+    $("mHead").textContent = stack.map(s => s.name).join(" › ");
+    $("mBody").innerHTML = "<p>読んでいます…</p>";
+    try {
+      const items = await gList(`'${cur.id}' in parents and (mimeType='${FOLDER}' or mimeType='application/pdf')`, "folder,name");
+      const fol = items.filter(x => x.mimeType === FOLDER), pdf = items.filter(x => x.mimeType !== FOLDER);
+      let h = stack.length > 1 ? `<button class="it" data-up="1">↑ 上のフォルダへ</button>` : "";
+      h += fol.map(x => `<button class="it" data-f="${x.id}" data-n="${esc(x.name)}">📁 ${esc(x.name)}</button>`).join("");
+      h += pdf.map(x => `<button class="it" data-p="${x.id}" data-n="${esc(x.name)}">📄 ${esc(x.name)}</button>`).join("");
+      if (!fol.length && !pdf.length) h += "<p>このフォルダには、フォルダも PDF もありません。</p>";
+      $("mBody").innerHTML = h;
+      const up = $("mBody").querySelector("[data-up]"); if (up) up.onclick = () => { stack.pop(); show(); };
+      $("mBody").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { stack.push({id: b.dataset.f, name: b.dataset.n}); show(); });
+      $("mBody").querySelectorAll("[data-p]").forEach(b => b.onclick = () => closeModal({id: b.dataset.p, name: b.dataset.n}));
+    } catch (e) { $("mBody").innerHTML = `<p>${esc(e.message)}</p>`; }
+  };
+  show();
+  const pick = await p;
+  if (!pick) return;
+  toast("ドライブから取ってきています…", 60000);
+  try {
+    const bytes = new Uint8Array(await (await gd(`drive/v3/files/${pick.id}?alt=media`)).arrayBuffer());
+    await importPdf(bytes, pick.name);
+  } catch (e) { toast("取ってこられませんでした：" + e.message, 8000); }
 };
 
 // ===== 層のボタン =====
