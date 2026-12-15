@@ -36,7 +36,7 @@
   #opts .note[style*="flex-basis"]{display:none}
   #tools{position:fixed;left:0;width:68px;bottom:42px;z-index:7;display:flex;flex-direction:column;gap:4px;padding:6px 6px;
     background:#f4f4f4;border-right:1px solid #ccc;box-sizing:border-box;overflow-y:auto;overflow-x:hidden}
-  #tools button{width:56px;min-width:0;height:54px;padding:0;font-size:12px;flex:0 0 auto}
+  #tools button{width:56px;min-width:0;height:auto;min-height:40px;max-height:54px;padding:0;font-size:12px;flex:1 1 0}   /* 道具がふえても、列の高さに合わせて縮む */
   #tools button .ic{font-size:20px}
   #hint{position:fixed;left:0;right:0;bottom:0;height:42px;z-index:7;display:flex;align-items:center;gap:10px;padding:0 10px;
     background:#f4f4f4;border-top:1px solid #ccc;font-size:12px;color:#444;white-space:nowrap;overflow:hidden}
@@ -151,12 +151,14 @@
   <div id="measBox" class="optrow"></div>
   <div id="selBox" class="optrow"></div>
   <div id="equipBox" class="optrow"></div>
+  <div id="fillBox" class="optrow"></div>
 </div>
 <div id="tools">
   <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
   <button id="bHl"><span class="ic">🖍</span>蛍光</button>
   <button id="bLine"><span class="ic">／</span>直線</button>
   <button id="bShape"><span class="ic">△</span>図形</button>
+  <button id="bFill"><span class="ic">▦</span>塗る</button>
   <button id="bErLine"><span class="ic">⌫</span>消す</button>
   <button id="bSel"><span class="ic">➰</span>選ぶ</button>
   <button id="bMeas"><span class="ic">📏</span>測る</button>
@@ -165,7 +167,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-45</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-46</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -220,9 +222,9 @@ function drawGrid(c, x0, y0, x1, y1) {
 }
 const INK = "#111";
 // 層：図面（いちばん下・書けない）／手書き 黒／寸法 青／指示 赤
-const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}, {id: "equip", name: "設備", color: "#0a9a50"}, {id: "photo", name: "写真", color: "#888888", photoOnly: true}];   // 写真の層には写真だけが入る（ペンでは書かない）
+const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}, {id: "equip", name: "設備", color: "#0a9a50"}, {id: "fill", name: "塗り", color: "#e8a400"}, {id: "photo", name: "写真", color: "#888888", photoOnly: true}];   // 写真の層には写真だけが入る（ペンでは書かない）
 let activeL = "hand";
-const showL = {bg: true, hand: true, dim: true, note: true, equip: true, photo: true};
+const showL = {bg: true, hand: true, dim: true, note: true, equip: true, fill: true, photo: true};
 const colorOf = id => (LAYERS.find(l => l.id === id) || LAYERS[0]).color;
 const PEN_BASE = [0.8, 1.4, 2.4];
 const HL_BASE = [6, 10, 16];             // 蛍光ペンの 細・中・太（ポイント）
@@ -331,8 +333,9 @@ function redraw() {
   if (paper.bg) { if (showL.bg && window.drawBg) drawBg(ctx); }
   else if (paper.grid) drawGrid(ctx, vx0, vy0, vx1, vy1);
   if (window.drawPhoto) for (const st of strokes) if (st.ph && showL[st.L || "hand"]) drawPhoto(ctx, st);
+  if (window.drawFill) for (const st of strokes) if (st.fl && showL[st.L || "hand"]) drawFill(ctx, st);
   for (const hl of [true, false]) for (const st of strokes) {
-    if (st.ph || !!st.hl !== hl || !showL[st.L || "hand"]) continue;
+    if (st.ph || st.fl || !!st.hl !== hl || !showL[st.L || "hand"]) continue;
     const b = st.bb, pad = st.base * 2;
     if (b[2] + pad < vx0 || b[0] - pad > vx1 || b[3] + pad < vy0 || b[1] - pad > vy1) continue;
     if (hl) drawHL(ctx, st); else { inkStyle(ctx, inkOf(st)); if (st.d && window.drawDash) drawDash(ctx, st); else drawStroke(ctx, st); }
@@ -464,7 +467,7 @@ function eraseAt(a, b) {
     const bb = st.bb, w = st.base * 1.5;
     if (bb[2] + w < bx0 || bb[0] - w > bx1 || bb[3] + w < by0 || bb[1] - w > by1) { out.push(st); continue; }
     const hit = q => distSeg(q, a, b) <= r + widthOf(st, q[2]) / 2;
-    if (tool === "erLine") {
+    if (tool === "erLine" || st.fl) {      // 塗りは、こすっても まるごと消す
       let touched = false;
       const P = st.pts;
       for (let i = 0; i < P.length && !touched; i++) {
@@ -719,7 +722,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-45";
+const VER = "12/15-46";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -734,23 +737,24 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-45d"></script>
-<script src="memo3.js?v=12-15-45d"></script>
-<script src="memo4.js?v=12-15-45d"></script>
-<script src="memo5.js?v=12-15-45d"></script>
-<script src="memo6.js?v=12-15-45d"></script>
-<script src="memo7.js?v=12-15-45d"></script>
-<script src="memo8.js?v=12-15-45d"></script>
-<script src="memo9.js?v=12-15-45d"></script>
-<script src="memo10.js?v=12-15-45d"></script>
-<script src="memo11.js?v=12-15-45d"></script>
-<script src="memo12.js?v=12-15-45d"></script>
-<script src="memo13.js?v=12-15-45d"></script>
-<script src="memo14.js?v=12-15-45d"></script>
-<script src="memo15.js?v=12-15-45d"></script>
-<script src="memo16.js?v=12-15-45d"></script>
-<script src="memo17.js?v=12-15-45d"></script>
-<script src="memo18.js?v=12-15-45d"></script>
-<script src="memo19.js?v=12-15-45d"></script>
+<script src="memo2.js?v=12-15-46c"></script>
+<script src="memo3.js?v=12-15-46c"></script>
+<script src="memo4.js?v=12-15-46c"></script>
+<script src="memo5.js?v=12-15-46c"></script>
+<script src="memo6.js?v=12-15-46c"></script>
+<script src="memo7.js?v=12-15-46c"></script>
+<script src="memo8.js?v=12-15-46c"></script>
+<script src="memo9.js?v=12-15-46c"></script>
+<script src="memo10.js?v=12-15-46c"></script>
+<script src="memo11.js?v=12-15-46c"></script>
+<script src="memo12.js?v=12-15-46c"></script>
+<script src="memo13.js?v=12-15-46c"></script>
+<script src="memo14.js?v=12-15-46c"></script>
+<script src="memo15.js?v=12-15-46c"></script>
+<script src="memo16.js?v=12-15-46c"></script>
+<script src="memo17.js?v=12-15-46c"></script>
+<script src="memo18.js?v=12-15-46c"></script>
+<script src="memo19.js?v=12-15-46c"></script>
+<script src="memo20.js?v=12-15-46c"></script>
 </body>
 </html>

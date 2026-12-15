@@ -26,7 +26,7 @@ function circleOf(P) {    // 3つの点を通る円 {c:[x,y], r}
 function circText(o) {
   const k = pageScale(); if (!k) return "縮尺が未設定";
   const d = 2 * o.r * k, m2 = Math.PI * o.r * o.r * k * k / 1e6;
-  return "直径 " + fmt(d) + " mm　円周 " + fmt(Math.PI * d) + " mm　面積 " + m2.toFixed(2) + " ㎡";
+  return (window.circR ? "半径 " + fmt(d / 2) : "直径 " + fmt(d)) + " mm　円周 " + fmt(Math.PI * d) + " mm　面積 " + m2.toFixed(2) + " ㎡";
 }
 // 描いてある円：押した所の近くの線を探して、その線にいちばん合う円を求める（手書きの丸でもよい）
 function segDist(p, a, b) {
@@ -112,8 +112,10 @@ function keepCirc() {
   if (!o) { toast("先に、測りたい円の線を押してください"); return; }
   const n = Math.max(36, Math.min(120, Math.round(o.r / 2))), ring = [];
   for (let i = 0; i <= n; i++) { const t = i / n * Math.PI * 2; ring.push([o.c[0] + o.r * Math.cos(t), o.c[1] + o.r * Math.sin(t)]); }
-  const lines = o.dot ? [] : mCir.fit ? [[[o.c[0] - o.r, o.c[1]], [o.c[0] + o.r, o.c[1]]]] : [ring, [[o.c[0] - o.r, o.c[1]], [o.c[0] + o.r, o.c[1]]]];   // 描いてある丸には、円は重ねない
-  lines.push(...textLines("φ" + fmt(2 * o.r * k), o.c[0], o.dot ? o.c[1] - o.r - KEEP_H * 0.5 - 2 : o.c[1] - KEEP_H * 0.5 - 2.5, KEEP_H, 0));
+  const R = !!window.circR, dia = R ? [[o.c[0], o.c[1]], [o.c[0] + o.r, o.c[1]]] : [[o.c[0] - o.r, o.c[1]], [o.c[0] + o.r, o.c[1]]];   // 半径なら まん中から右へ
+  const lines = o.dot ? [] : mCir.fit ? [dia] : [ring, dia];   // 描いてある丸には、円は重ねない
+  const label = R ? "R" + fmt(o.r * k) : "φ" + fmt(2 * o.r * k);
+  lines.push(...textLines(label, R ? o.c[0] + o.r / 2 : o.c[0], o.dot ? o.c[1] - o.r - KEEP_H * 0.5 - 2 : o.c[1] - KEEP_H * 0.5 - 2.5, KEEP_H, 0));
   const add = lines.map(l => toStroke(l, l.length === 1 ? 1.5 : 0.85));
   strokes.push(...add); sortStrokes();
   if (typeof showL === "object") showL.dim = true;

@@ -122,8 +122,9 @@ async function drawThumb(cv, pg) {
   }
   c.setTransform(k, 0, 0, k, 0, 0);
   if (window.drawPhoto) for (const st of pg.strokes) if (st.ph && showL[st.L || "hand"]) drawPhoto(c, st);
+  if (window.drawFill) for (const st of pg.strokes) if (st.fl && showL[st.L || "hand"]) drawFill(c, st);
   for (const hl of [true, false]) for (const st of pg.strokes) {
-    if (st.ph || !!st.hl !== hl || !showL[st.L || "hand"]) continue;
+    if (st.ph || st.fl || !!st.hl !== hl || !showL[st.L || "hand"]) continue;
     if (hl) drawHL(c, st); else { inkStyle(c, inkOf(st)); if (st.d && window.drawDash) drawDash(c, st); else drawStroke(c, st); }
   }
 }

@@ -61,7 +61,7 @@ function selUp(e) {
   if (len * view.s < 8) {                  // トンと押した → いちばん近い線を1本
     const R = 14 / view.s; let best = null, bd = R;
     for (const s of vis) for (const q of s.pts) { const d = Math.hypot(q[0] - P[0][0], q[1] - P[0][1]) - s.base / 2; if (d < bd) { bd = d; best = s; } }
-    if (!best) for (const s of vis) if (s.ph && P[0][0] >= s.bb[0] && P[0][0] <= s.bb[2] && P[0][1] >= s.bb[1] && P[0][1] <= s.bb[3]) best = s;   // 写真は中を押す
+    if (!best) for (const s of vis) if ((s.ph || s.fl) && P[0][0] >= s.bb[0] && P[0][0] <= s.bb[2] && P[0][1] >= s.bb[1] && P[0][1] <= s.bb[3]) best = s;   // 写真は中を押す
     sel = best ? [best] : [];
   } else {
     sel = vis.filter(s => { let n = 0; for (const q of s.pts) if (inPoly(q, P)) n++; return n >= Math.max(1, s.pts.length * 0.6); });

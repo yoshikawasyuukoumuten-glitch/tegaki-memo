@@ -61,7 +61,7 @@ function serialize() {
     pages: pages.map(p => ({
       paper: p.paper, scale: p.scale || null,
       layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
-        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; if (st.g) o.g = st.g; if (st.d) o.d = st.d; return o; })}))
+        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; if (st.g) o.g = st.g; if (st.d) o.d = st.d; if (st.fl) { o.fl = 1; o.fa = st.fa; } return o; })}))
     }))
   };
 }
@@ -73,7 +73,7 @@ function deserialize(d) {
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;
-      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; if (j.g) st.g = j.g; if (j.d) st.d = j.d; calcBB(st); p.strokes.push(st);
+      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; if (j.g) st.g = j.g; if (j.d) st.d = j.d; if (j.fl) { st.fl = true; st.fa = j.fa || 0.3; } calcBB(st); p.strokes.push(st);
     }
     p.strokes.sort((a, b) => a.ord - b.ord);
     return p;
@@ -323,6 +323,12 @@ function pageOps(pg, hasImg, phs) {
   }
   let col = "";
   const vis = pg.strokes.filter(st => !st.ph && showL[st.L || "hand"]);
+  // 塗り（半透明。線より下）
+  for (const st of vis) {
+    if (!st.fl || st.pts.length < 3) continue;
+    const P = st.pts;
+    o.push(`q /GF${Math.round((st.fa || 0.3) * 100)} gs ${rgb(inkOf(st))} rg ${X(P[0][0])} ${Y(P[0][1])} m ` + P.slice(1).map(q => `${X(q[0])} ${Y(q[1])} l`).join(" ") + " h f Q");
+  }
   const hls = vis.filter(st => st.hl);
   if (hls.length) {
     o.push("q /GSm gs");
@@ -341,7 +347,7 @@ function pageOps(pg, hasImg, phs) {
     o.push("Q");
   }
   for (const st of vis) {
-    if (st.hl) continue;
+    if (st.hl || st.fl) continue;
     const c0 = rgb(inkOf(st));
     if (c0 !== col) { o.push(`${c0} RG ${c0} rg`); col = c0; }
     const P = st.pts, n = P.length;
@@ -397,7 +403,7 @@ async function makePdf() {
     phs.forEach(ph => ph.obj = nx++);
     const xo = (img ? `/Im0 ${iid} 0 R ` : "") + phs.map(ph => `/${ph.name} ${ph.obj} 0 R`).join(" ");
     kids.push(pid);
-    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${xo ? `/XObject << ${xo} >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> >> >> >>`]);
+    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${xo ? `/XObject << ${xo} >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> /GF20 << /Type /ExtGState /ca 0.2 >> /GF30 << /Type /ExtGState /ca 0.3 >> /GF45 << /Type /ExtGState /ca 0.45 >> >> >> >>`]);
     body.push([`<< /Length ${data.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`, data, "\nendstream"]);
     if (img) body.push([`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`, img.bytes, "\nendstream"]);
     for (const ph of phs) body.push([`<< /Type /XObject /Subtype /Image /Width ${ph.w} /Height ${ph.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${ph.bytes.length} >>\nstream\n`, ph.bytes, "\nendstream"]);
