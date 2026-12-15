@@ -1,0 +1,50 @@
+"use strict";
+// 手書きメモ 9段目（試し）：画面の配置（上1段・左の道具の列・道具の設定の行・いちばん下の使い方の1行）
+
+let lastEr = "erLine";       // 「消す」を押したときの消し方（前に使った方）
+const HINTS = {
+  pen: "ペン：書く。指2本で動かす・広げる。2本指でトンと押すと戻す、3本指でやり直し。",
+  hl: "蛍光ペン：すけて下の字が見える太いペン。色は「色 ▾」、太さは 細・中・太。",
+  erLine: "線ごと消す：さわった線を1本まるごと消す（今書いている層の線だけ）。",
+  erPart: "こすって消す：こすった所だけ消す（今書いている層の線だけ）。",
+  select: "選ぶ：線をペンで囲むと選べる（1本ならトン）。選んだ枠の中を押して動かすと、線ごと動く。",
+};
+// 道具に合わせて、設定の行に出すものを変える
+function showOpts() {
+  const t = tool, er = t === "erLine" || t === "erPart";
+  const pen = t === "pen" || t === "hl" || er || t === "line";
+  $("optPen").classList.toggle("open", pen);
+  $("lineBox").classList.toggle("open", t === "line");
+  $("measBox").classList.toggle("open", t === "measure");
+  $("selBox").classList.toggle("open", t === "select");
+  $("eLine").style.display = er ? "" : "none";
+  $("bErPart").style.display = er ? "" : "none";
+  $("eLine").classList.toggle("on", t === "erLine");
+  $("bErPart").classList.toggle("on", t === "erPart");
+  $("bPr").style.display = t === "pen" ? "" : "none";
+  $("bColor").style.display = er ? "none" : "";
+  // 直線の設定（直線・四角・角度・交点）は、太さ・色の前に置く
+  if (t === "line") $("opts").insertBefore($("lineBox"), $("optPen"));
+  $("bErLine").classList.toggle("on", er);
+  if (t === "line" && window.showLineBox) showLineBox();
+  if (t === "measure" && window.showMeasBox) showMeasBox();
+  if (t === "select" && window.showSelBox) showSelBox();
+  if (er) lastEr = t;
+  showHint();
+}
+// いちばん下の1行：その道具の使い方
+function showHint() {
+  let h = HINTS[tool] || "";
+  const box = {line: "lineBox", measure: "measBox", select: "selBox"}[tool];
+  if (box) { const n = $(box).querySelector('.note[style*="flex-basis"]'); if (n) h = n.textContent; }
+  $("hintText").textContent = h;
+}
+new MutationObserver(showHint).observe($("opts"), {childList: true, subtree: true});
+
+$("bErLine").onclick = () => setTool(lastEr);
+$("eLine").onclick = () => setTool("erLine");
+$("bErPart").onclick = () => setTool("erPart");
+
+const _onTool9 = window.onToolChange;
+window.onToolChange = t => { if (_onTool9) _onTool9(t); showOpts(); };
+showOpts(); resize(); fit();

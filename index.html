@@ -14,9 +14,26 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#cfcfcf;
     font-family:-apple-system,"Hiragino Maru Gothic ProN","HG丸ｺﾞｼｯｸM-PRO",sans-serif;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
-  #bar{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:6px;
-    padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));background:#f4f4f4;
-    border-bottom:1px solid #bbb;flex-wrap:wrap}
+  #bar{position:fixed;left:0;right:0;top:0;z-index:8;display:flex;align-items:center;gap:5px;
+    padding:5px 8px;padding-top:calc(5px + env(safe-area-inset-top));background:#f4f4f4;
+    border-bottom:1px solid #bbb;flex-wrap:nowrap}
+  #bar>button{height:44px;font-size:13px;min-width:44px;padding:0 8px;flex:0 0 auto}
+  #bar>button .ic{font-size:16px}
+  #opts{position:fixed;left:0;right:0;z-index:7;display:flex;align-items:center;gap:10px;height:50px;padding:0 8px 0 76px;
+    background:#fafafa;border-bottom:1px solid #ccc;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
+  .optrow{display:none;align-items:center;gap:5px;flex:0 0 auto}
+  .optrow.open{display:flex}
+  #opts button{height:40px;font-size:13px;min-width:40px;padding:0 8px;flex:0 0 auto}
+  #opts .note{font-size:13px;color:#444;white-space:nowrap}
+  #opts .note[style*="flex-basis"]{display:none}
+  #tools{position:fixed;left:0;width:68px;bottom:26px;z-index:7;display:flex;flex-direction:column;gap:4px;padding:6px 6px;
+    background:#f4f4f4;border-right:1px solid #ccc;box-sizing:border-box;overflow-y:auto;overflow-x:hidden}
+  #tools button{width:56px;min-width:0;height:54px;padding:0;font-size:12px;flex:0 0 auto}
+  #tools button .ic{font-size:20px}
+  #hint{position:fixed;left:0;right:0;bottom:0;height:26px;z-index:7;display:flex;align-items:center;gap:10px;padding:0 10px;
+    background:#f4f4f4;border-top:1px solid #ccc;font-size:12px;color:#444;white-space:nowrap;overflow:hidden}
+  #hintText{flex:1;overflow:hidden;text-overflow:ellipsis}
+  #float{display:none!important}
   .grp{display:flex;gap:4px;padding-right:8px;margin-right:2px;border-right:1px solid #ccc}
   .grp:last-child{border-right:none}
   button{touch-action:manipulation;min-width:52px;height:48px;padding:0 10px;border:1px solid #aaa;
@@ -25,33 +42,33 @@
   button .ic{font-size:19px}
   button.on{background:#333;color:#fff;border-color:#333}
   button:disabled{opacity:.35}
-  #bNew{font-size:12px;min-width:0;display:inline-flex;vertical-align:middle;margin-left:4px}
-  #info{margin-left:auto;font-size:13px;color:#555;text-align:right;line-height:1.35;min-width:110px}
+  #bNew{background:#ffe9a8!important;font-size:12px!important}
+  #info{font-size:12px;color:#555;flex:0 0 auto}
   canvas{position:fixed;left:0;top:0;touch-action:none}
   #live{pointer-events:none}
   #float{position:fixed;z-index:7;display:flex;gap:6px;align-items:center;padding:6px;background:rgba(244,244,244,.95);
     border:1px solid #aaa;border-radius:14px;box-shadow:0 3px 12px rgba(0,0,0,.2);touch-action:none}
   #float button{height:60px;min-width:70px;font-size:15px}
   #fGrip{font-size:12px;color:#666;text-align:center;padding:4px 6px;line-height:1.2}
-  .drop{display:none;order:9;flex-basis:100%;gap:14px;align-items:center;flex-wrap:wrap;
-    padding-top:6px;border-top:1px solid #ccc}
+  .drop{display:none;position:fixed;z-index:15;gap:10px;align-items:center;flex-wrap:wrap;max-width:min(760px,94vw);
+    padding:10px 12px;background:#fff;border:1px solid #999;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
   .drop.open{display:flex}
   .drop .note{font-size:13px;color:#555}
   button.sm{min-width:40px;padding:0 6px}
-  #tabs{order:8;flex-basis:100%;display:flex;gap:6px;overflow-x:auto;padding-top:6px;border-top:1px solid #ccc;scrollbar-width:none}
+  #tabs{flex:1 1 auto;min-width:0;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 6px}
   #tabs .tab{display:flex;align-items:stretch;border:1px solid #aaa;border-radius:10px;background:#e8e8e8;flex:0 0 auto;max-width:260px}
   #tabs .tab.on{background:#fff;border-color:#333;box-shadow:inset 0 -3px 0 #1e88ff}
-  #tabs .tab button{border:none;background:transparent;height:40px;min-width:0;font-size:14px;flex-direction:row;gap:4px}
+  #tabs .tab button{border:none;background:transparent;height:38px;min-width:0;font-size:14px;flex-direction:row;gap:4px}
   #tabs .tab .tn{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
   #tabs .tab .tx{color:#888;font-size:18px;padding:0 10px}
-  #tabs .tadd{height:40px;min-width:44px;font-size:22px}
+  #tabs .tadd{height:38px;min-width:40px;font-size:22px;flex:0 0 auto}
   #layerBox .ly{display:flex;align-items:center;gap:4px;padding-right:10px;border-right:1px solid #ddd}
   #layerBox .ly:last-child{border-right:none}
   #layerBox button.sel{min-width:96px}
   #layerBox button.eye{min-width:64px;font-size:13px}
   #layerBox button.eye.off{background:#eee;color:#888}
   .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:middle}
-  #title{font-size:14px;color:#222;font-weight:bold;display:inline-block;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+  #title{font-size:12px;color:#222;font-weight:bold;display:inline-block;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
   #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:20;background:rgba(40,40,40,.92);color:#fff;
     padding:12px 18px;border-radius:12px;font-size:15px;max-width:86vw;display:none;line-height:1.4}
   #modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
@@ -72,41 +89,15 @@
 </head>
 <body>
 <div id="bar">
-  <div class="grp">
-    <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
-    <button id="bHl"><span class="ic">🖍</span>蛍光ペン</button>
-    <button id="bColor"><span class="ic"><span id="colDot" class="dot" style="background:#111"></span></span>色</button>
-    <button id="bErLine"><span class="ic">⌫</span>線ごと消す</button>
-    <button id="bErPart"><span class="ic">◌</span>こすって消す</button>
-    <button id="bSel"><span class="ic">➰</span>選ぶ</button>
-    <button id="bLine"><span class="ic">／</span>直線</button>
-    <button id="bMeas"><span class="ic">📏</span>測る</button>
-  </div>
-  <div class="grp">
-    <button id="bS1">細</button><button id="bS2" class="on">中</button><button id="bS3">太</button>
-    <button id="bPr" class="on">筆圧<br>あり</button>
-  </div>
-  <div class="grp" style="display:none">
-    <button id="bUndo"><span class="ic">↶</span>戻す</button>
-    <button id="bRedo"><span class="ic">↷</span>やり直す</button>
-  </div>
-  <div class="grp">
-    <button id="bLayer">層<br><span id="lyName">● 手書き</span></button>
-  </div>
-  <div class="grp">
-    <button id="bSave"><span class="ic">⤓</span>保存</button>
-    <button id="bFile">ファイル<br>▾</button>
-  </div>
-  <div class="grp">
-    <button id="bPrev" class="sm">◀</button>
-    <button id="bPage">1/1<br>ページ</button>
-    <button id="bNext" class="sm">▶</button>
-  </div>
-  <div class="grp">
-    <button id="bPaper">紙<br>A4縦 白紙</button>
-    <button id="bFit">全体<br>表示</button>
-  </div>
-<div id="tabs"></div>
+  <button id="bFile"><span class="ic">☰</span>ファイル ▾</button>
+  <button id="bSave"><span class="ic">⤓</span>保存</button>
+  <div id="tabs"></div>
+  <button id="bPrev" class="sm">◀</button>
+  <button id="bPage">1/1<br>ページ</button>
+  <button id="bNext" class="sm">▶</button>
+  <button id="bPaper">紙<br>A4縦 白紙</button>
+  <button id="bFit"><span class="ic">⤢</span>全体</button>
+  <button id="bNew" style="display:none">新しい版に<br>入れ替える</button>
 <div id="fileBox" class="drop">
     <button id="bNewMemo">新しいメモ<br>（タブを足す）</button>
     <button id="bOpen">開く<br>（ドライブ）</button>
@@ -116,9 +107,6 @@
     <div class="note" id="fileNote"></div>
   </div>
 <div id="layerBox" class="drop"></div>
-<div id="measBox" class="drop"></div>
-<div id="lineBox" class="drop"></div>
-<div id="selBox" class="drop"></div>
 <div id="colorBox" class="drop"></div>
 <div id="pageBox" class="drop">
     <button id="bAddPage">後ろに<br>ページを足す</button>
@@ -131,8 +119,31 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-20</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
+<div id="opts">
+  <div id="optPen" class="optrow open">
+    <button id="eLine">線ごと<br>消す</button><button id="bErPart">こすって<br>消す</button>
+    <button id="bS1">細</button><button id="bS2" class="on">中</button><button id="bS3">太</button>
+    <button id="bPr" class="on">筆圧<br>あり</button>
+    <button id="bColor"><span class="ic"><span id="colDot" class="dot" style="background:#111"></span></span>色 ▾</button>
+    <button id="bLayer">層 ▾<br><span id="lyName">● 手書き</span></button>
+  </div>
+  <div id="lineBox" class="optrow"></div>
+  <div id="measBox" class="optrow"></div>
+  <div id="selBox" class="optrow"></div>
+</div>
+<div id="tools">
+  <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
+  <button id="bHl"><span class="ic">🖍</span>蛍光</button>
+  <button id="bLine"><span class="ic">／</span>直線</button>
+  <button id="bErLine"><span class="ic">⌫</span>消す</button>
+  <button id="bSel"><span class="ic">➰</span>選ぶ</button>
+  <button id="bMeas"><span class="ic">📏</span>測る</button>
+  <div style="flex:1"></div>
+  <button id="bUndo"><span class="ic">↶</span>戻す</button>
+  <button id="bRedo"><span class="ic">↷</span>やり直し</button>
+</div>
+<div id="hint"><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-21</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -218,19 +229,23 @@ let nextId = 1;
 function resize() {
   dpr = window.devicePixelRatio || 1;
   const oldTop = TOP;
-  TOP = bar.getBoundingClientRect().height;
+  const bh = bar.getBoundingClientRect().height, op = document.getElementById("opts");
+  op.style.top = bh + "px";
+  TOP = bh + op.getBoundingClientRect().height;
+  document.getElementById("tools").style.top = TOP + "px";
   if (oldTop) view.y -= TOP - oldTop;   // 帯の高さが変わっても、紙は画面の同じ所に置いたまま
-  W = window.innerWidth; H = window.innerHeight - TOP;
+  W = window.innerWidth; H = window.innerHeight - TOP - document.getElementById("hint").getBoundingClientRect().height;
   for (const c of [cv, lv]) {
     c.style.top = TOP + "px"; c.style.width = W + "px"; c.style.height = H + "px";
     c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
   }
   redraw();
 }
+const LEFT = 68;            // 左の道具の列のはば
 function fit() {
   const m = 16;
-  const s = Math.min((W - 2 * m) / PAGE_W, (H - 2 * m) / PAGE_H);
-  view.s = s; view.x = (W - PAGE_W * s) / 2; view.y = Math.max(m, (H - PAGE_H * s) / 2);
+  const s = Math.min((W - LEFT - 2 * m) / PAGE_W, (H - 2 * m) / PAGE_H);
+  view.s = s; view.x = LEFT + (W - LEFT - PAGE_W * s) / 2; view.y = Math.max(m, (H - PAGE_H * s) / 2);
   redraw();
 }
 function toPage(cx, cy) { return [(cx - view.x) / view.s, (cy - TOP - view.y) / view.s]; }
@@ -645,11 +660,20 @@ $("fGrip").addEventListener("pointerup", () => {
   flPos = [fl.offsetLeft, fl.offsetTop]; localStorage.setItem("tegaki-float", JSON.stringify(flPos));
 });
 $("bFit").onclick = fit;
+const POP_BTN = {fileBox: "bFile", layerBox: "bLayer", colorBox: "bColor", pageBox: "bPage", paperBox: "bPaper"};
 function toggleDrop(id) {
-  for (const d of document.querySelectorAll(".drop")) d.classList.toggle("open", d.id === id && !d.classList.contains("open"));
-  resize();
+  if (!POP_BTN[id]) { if (window.showOpts) showOpts(); return; }     // 道具の設定の行は、道具で決まる
+  for (const d of document.querySelectorAll(".drop")) {
+    const open = d.id === id && !d.classList.contains("open");
+    d.classList.toggle("open", open);
+    if (open) {
+      const r = $(POP_BTN[id]).getBoundingClientRect();
+      d.style.top = (r.bottom + 6) + "px"; d.style.left = "8px";
+      d.style.left = Math.max(8, Math.min(window.innerWidth - d.offsetWidth - 8, r.left)) + "px";
+    }
+  }
 }
-function closeDrops(keep) { let any = false; for (const d of document.querySelectorAll(".drop.open")) { if (d.id === keep) continue; d.classList.remove("open"); any = true; } if (any) resize(); }
+function closeDrops() { for (const d of document.querySelectorAll(".drop.open")) d.classList.remove("open"); }
 $("bPaper").onclick = () => { if (paper.bg) { toast("図面のページは、図面の大きさのままです"); return; } toggleDrop("paperBox"); };
 document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
   const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
@@ -666,12 +690,12 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-20";
+const VER = "12/15-21";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
     const v = (await r.text()).trim();
-    $("bNew").style.display = (r.ok && v && v !== VER) ? "inline-flex" : "none";
+    $("bNew").style.display = (r.ok && v && v !== VER) ? "flex" : "none";
   } catch (e) {}
 }
 $("bNew").onclick = () => {
@@ -681,12 +705,13 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-20"></script>
-<script src="memo3.js?v=12-15-20"></script>
-<script src="memo4.js?v=12-15-20"></script>
-<script src="memo5.js?v=12-15-20"></script>
-<script src="memo6.js?v=12-15-20"></script>
-<script src="memo7.js?v=12-15-20"></script>
-<script src="memo8.js?v=12-15-20"></script>
+<script src="memo2.js?v=12-15-21"></script>
+<script src="memo3.js?v=12-15-21"></script>
+<script src="memo4.js?v=12-15-21"></script>
+<script src="memo5.js?v=12-15-21"></script>
+<script src="memo6.js?v=12-15-21"></script>
+<script src="memo7.js?v=12-15-21"></script>
+<script src="memo8.js?v=12-15-21"></script>
+<script src="memo9.js?v=12-15-21"></script>
 </body>
 </html>
