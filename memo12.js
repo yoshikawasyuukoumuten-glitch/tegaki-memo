@@ -11,8 +11,8 @@ function syncScale() {            // 紙の縮尺 → そのページの縮尺�
 function paperLabel() {
   if (paper.bg) return;
   $("bPaper").innerHTML = "紙<br>" + paper.size + paper.dir + (paper.sc ? " 1/" + paper.sc : "") + (paper.grid ? (paper.sc ? " " + (paper.mod || 910) : " 方眼") : " 白紙");
-  $("bGridOn").innerHTML = paper.sc ? "方眼<br>" + (paper.mod || 910) / 2 : "方眼<br>5mm";
-  document.querySelectorAll("#paperBox [data-sc]").forEach(b => b.classList.toggle("on", Number(b.dataset.sc) === (paper.sc || 0)));
+  $("bGridOn").innerHTML = paper.sc ? "方眼<br>" + (paper.mod || 910) / gridRatio(paper) : "方眼<br>5mm";
+  $("scSel").value = String(paper.sc || 0);
   document.querySelectorAll("#paperBox [data-mod]").forEach(b => { b.classList.toggle("on", Number(b.dataset.mod) === (paper.mod || 910)); b.disabled = !paper.sc; });
 }
 const _applyPaper12 = applyPaper;
@@ -34,15 +34,16 @@ function setPaperScale(sc) {
   }
   paper.sc = sc || undefined; if (!sc) { delete paper.sc; delete pages[pi].scale; delete pages[pi].scaleBy; }
   if (sc) paper.grid = true;
-  if (!paper.mod) paper.mod = 910;
+  // ます：小さい縮尺（1/10 より細かい）は 100（細10）、大きい縮尺は 910 に。前に選んだ方があればそれ
+  if (sc && (!paper.mod || (sc <= 10) !== (paper.mod === 100))) paper.mod = sc <= 10 ? 100 : (paper.lastMod || 910);
   applyPaper(); redraw(); markDirty();
   if (window.showMeasBox && tool === "measure") showMeasBox();
-  toast(sc ? `縮尺 1/${sc}：方眼の細い線が ${paper.mod / 2}mm、こい線が ${paper.mod}mm ごとです` : "縮尺なしの紙にしました");
+  toast(sc ? `縮尺 1/${sc}：方眼の細い線が ${paper.mod / gridRatio(paper)}mm、こい線が ${paper.mod}mm ごとです（実際の寸法）` : "縮尺なしの紙にしました");
 }
-document.querySelectorAll("#paperBox [data-sc]").forEach(b => b.onclick = () => setPaperScale(Number(b.dataset.sc)));
+$("scSel").onchange = () => setPaperScale(Number($("scSel").value));
 document.querySelectorAll("#paperBox [data-mod]").forEach(b => b.onclick = () => {
   if (!paper.sc) return;
-  paper.mod = Number(b.dataset.mod); applyPaper(); redraw(); markDirty();
+  paper.mod = Number(b.dataset.mod); if (paper.mod !== 100) paper.lastMod = paper.mod; applyPaper(); redraw(); markDirty();
 });
 
 // ===== 直線・測る：方眼の交点に吸いつく（「交点 合わせる」のとき）=====
