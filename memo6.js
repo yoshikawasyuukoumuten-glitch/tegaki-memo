@@ -21,6 +21,7 @@ function inPoly(p, P) {
 }
 function copyStroke(s, ch) {
   const n = {id: nextId++, ord: s.ord, L: s.L, base: s.base, pr: s.pr, pts: s.pts.map(q => q.slice())};
+  if (s.c) n.c = s.c; if (s.hl) n.hl = true;
   Object.assign(n, ch || {}); calcBB(n); return n;
 }
 
@@ -78,7 +79,10 @@ function changeSel(fn, msg) {
   sel = neu; redraw(); showSelBox();
   if (msg) toast(msg);
 }
-function setSelWidth(i) { changeSel(s => copyStroke(s, {base: PEN_BASE[i]})); }
+function setSelWidth(i) { changeSel(s => copyStroke(s, {base: (s.hl ? HL_BASE : PEN_BASE)[i]})); }
+function setSelColor(c) {          // 蛍光ペンの線は蛍光の色、ほかの線はペンの色だけ変える
+  changeSel(s => { const n = copyStroke(s); if (s.hl) { if (c && HL_COLORS.some(h => h.c === c)) n.c = c; } else if (c && !HL_COLORS.some(h => h.c === c)) n.c = c; else if (!c) delete n.c; return n; });
+}
 function setSelLayer(L) {
   changeSel(s => copyStroke(s, {L}));
   if (!showL[L]) { showL[L] = true; if (window.showLayers) showLayers(); redraw(); }
@@ -95,12 +99,16 @@ function showSelBox() {
   let h = `<div class="note" style="font-size:15px;color:#222">${n ? "選んでいる線：" + n + "本" : "線を囲むと選べます（1本ならトンと押す）"}</div>`;
   if (n) {
     h += `<span class="note">太さ</span>` + ["細", "中", "太"].map((t, i) => `<button class="sm" data-w="${i}">${t}</button>`).join("");
-    h += `<span class="note">色</span>` + LAYERS.map(L => `<button class="sm" data-l="${L.id}"><span class="dot" style="background:${L.color}"></span>${L.name}</button>`).join("");
+    const anyHl = sel.some(s => s.hl), anyPen = sel.some(s => !s.hl);
+    if (anyPen) h += `<span class="note">色</span>` + PEN_COLORS.map(p => `<button class="sm" data-c="${p.c || ""}">${p.c ? `<span class="dot" style="background:${p.c}"></span>` : ""}${p.n}</button>`).join("");
+    if (anyHl) h += `<span class="note">蛍光</span>` + HL_COLORS.map(p => `<button class="sm" data-c="${p.c}"><span class="dot" style="background:${p.c}"></span>${p.n}</button>`).join("");
+    h += `<span class="note">層を移す</span>` + LAYERS.map(L => `<button class="sm" data-l="${L.id}">${L.name}</button>`).join("");
     h += `<button id="sDel">消す</button><button id="sNone">選ぶのを<br>やめる</button>`;
-    h += `<div class="note" style="flex-basis:100%">選んだ所の中をペンで押して動かすと、線を動かせます。色を変えると、その色の層に移ります（黒＝手書き・青＝寸法・赤＝指示）。</div>`;
+    h += `<div class="note" style="flex-basis:100%">選んだ所の中をペンで押して動かすと、線を動かせます。「層の色」にすると、その層の色（黒・青・赤）に戻ります。「層を移す」で、別の層に入れられます。</div>`;
   }
   $("selBox").innerHTML = h;
   $("selBox").querySelectorAll("[data-w]").forEach(b => b.onclick = () => setSelWidth(Number(b.dataset.w)));
+  $("selBox").querySelectorAll("[data-c]").forEach(b => b.onclick = () => setSelColor(b.dataset.c || null));
   $("selBox").querySelectorAll("[data-l]").forEach(b => b.onclick = () => setSelLayer(b.dataset.l));
   if ($("sDel")) $("sDel").onclick = deleteSel;
   if ($("sNone")) $("sNone").onclick = () => { sel = []; showSelBox(); redraw(); };

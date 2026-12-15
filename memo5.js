@@ -103,7 +103,7 @@ const SNAP_PX = 30;                            // 吸いつく広さ（画面の
 // 自分で引いた直線・四角・測った点の角（手書きの線は入れない）
 function ownPts() {
   const out = [];
-  for (const st of strokes) if (!st.pr && st.pts.length <= 12) for (const q of st.pts) out.push([q[0], q[1]]);
+  for (const st of strokes) if (!st.pr && !st.hl && st.pts.length <= 12) for (const q of st.pts) out.push([q[0], q[1]]);
   if (poly && poly.pi === pi) for (const q of poly.pts) out.push(q);
   return out;
 }
@@ -175,6 +175,7 @@ function lineUp() {
   const P = lineShape === "rect" ? rectPts(c.a, c.b) : [c.a, c.b], pts = [];
   P.forEach((q, i) => { pts.push([q[0], q[1], 0.5]); if (i > 0 && i < P.length - 1) pts.push([q[0], q[1], 0.5]); });   // 角をとがらせる
   const st = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: false, pts};
+  if (penColor) st.c = penColor;
   calcBB(st); strokes.push(st); pushAction({t: "add", s: st});
   redraw();
 }
@@ -200,7 +201,7 @@ const _drawMeas = drawMeas;
 drawMeas = function (c) {
   _drawMeas(c);
   if (lineCur && lineCur.pi === pi) {
-    c.save(); inkStyle(c, colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
+    c.save(); inkStyle(c, penColor || colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
     const P = lineShape === "rect" ? rectPts(lineCur.a, lineCur.b) : [lineCur.a, lineCur.b];
     c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) c.lineTo(q[0], q[1]); c.stroke(); c.restore();
   }

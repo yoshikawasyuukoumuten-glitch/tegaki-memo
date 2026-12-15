@@ -61,7 +61,7 @@ function serialize() {
     pages: pages.map(p => ({
       paper: p.paper, scale: p.scale || null,
       layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
-        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); return {b: st.base, pr: st.pr ? 1 : 0, p: a}; })}))
+        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; return o; })}))
     }))
   };
 }
@@ -73,7 +73,7 @@ function deserialize(d) {
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;
-      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; calcBB(st); p.strokes.push(st);
+      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; calcBB(st); p.strokes.push(st);
     }
     p.strokes.sort((a, b) => a.ord - b.ord);
     return p;
@@ -315,9 +315,27 @@ function pageOps(pg, hasImg) {
     }
   }
   let col = "";
-  for (const st of pg.strokes) {
-    if (!showL[st.L || "hand"]) continue;
-    const c0 = rgb(colorOf(st.L));
+  const vis = pg.strokes.filter(st => showL[st.L || "hand"]);
+  const hls = vis.filter(st => st.hl);
+  if (hls.length) {
+    o.push("q /GSm gs");
+    for (const st of hls) {
+      const P = st.pts, c0 = rgb(st.c || "#fff066");
+      let d = `${c0} RG ${pn(st.base)} w ${X(P[0][0])} ${Y(P[0][1])} m`;
+      if (P.length === 1) d += ` ${X(P[0][0] + 0.01)} ${Y(P[0][1])} l`;
+      for (let k = 1; k < P.length; k++) {
+        const s0 = k === 1 ? P[0] : mid(P[k - 2], P[k - 1]), c = P[k - 1], e = mid(P[k - 1], P[k]);
+        const c1 = [s0[0] + 2 / 3 * (c[0] - s0[0]), s0[1] + 2 / 3 * (c[1] - s0[1])], c2 = [e[0] + 2 / 3 * (c[0] - e[0]), e[1] + 2 / 3 * (c[1] - e[1])];
+        d += ` ${X(c1[0])} ${Y(c1[1])} ${X(c2[0])} ${Y(c2[1])} ${X(e[0])} ${Y(e[1])} c`;
+      }
+      if (P.length > 1) d += ` ${X(P[P.length - 1][0])} ${Y(P[P.length - 1][1])} l`;
+      o.push(d + " S");
+    }
+    o.push("Q");
+  }
+  for (const st of vis) {
+    if (st.hl) continue;
+    const c0 = rgb(inkOf(st));
     if (c0 !== col) { o.push(`${c0} RG ${c0} rg`); col = c0; }
     const P = st.pts, n = P.length;
     if (n === 1) { const r = widthOf(st, P[0][2]); o.push(`${pn(r)} w ${X(P[0][0])} ${Y(P[0][1])} m ${X(P[0][0])} ${Y(P[0][1])} l S`); continue; }
@@ -359,7 +377,7 @@ async function makePdf() {
     const data = z || raw;
     const pid = 3 + body.length, cid = pid + 1, iid = img ? pid + 2 : 0;
     kids.push(pid);
-    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${img ? `/XObject << /Im0 ${iid} 0 R >>` : ""} >> >>`]);
+    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${img ? `/XObject << /Im0 ${iid} 0 R >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> >> >> >>`]);
     body.push([`<< /Length ${data.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`, data, "\nendstream"]);
     if (img) body.push([`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`, img.bytes, "\nendstream"]);
   }

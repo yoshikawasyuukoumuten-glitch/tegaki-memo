@@ -67,6 +67,8 @@
 <div id="bar">
   <div class="grp">
     <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
+    <button id="bHl"><span class="ic">🖍</span>蛍光ペン</button>
+    <button id="bColor"><span class="ic"><span id="colDot" class="dot" style="background:#111"></span></span>色</button>
     <button id="bErLine"><span class="ic">⌫</span>線ごと消す</button>
     <button id="bErPart"><span class="ic">◌</span>こすって消す</button>
     <button id="bSel"><span class="ic">➰</span>選ぶ</button>
@@ -109,6 +111,7 @@
 <div id="measBox" class="drop"></div>
 <div id="lineBox" class="drop"></div>
 <div id="selBox" class="drop"></div>
+<div id="colorBox" class="drop"></div>
 <div id="pageBox" class="drop">
     <button id="bAddPage">後ろに<br>ページを足す</button>
     <button id="bClear">この層を<br>白紙に</button>
@@ -120,7 +123,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-17</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-18</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -174,7 +177,20 @@ const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", n
 let activeL = "hand";
 const showL = {bg: true, hand: true, dim: true, note: true};
 const colorOf = id => (LAYERS.find(l => l.id === id) || LAYERS[0]).color;
-const PEN_BASE = [0.8, 1.4, 2.4];       // 細・中・太（ポイント）
+const PEN_BASE = [0.8, 1.4, 2.4];
+const HL_BASE = [6, 10, 16];             // 蛍光ペンの 細・中・太（ポイント）
+let penColor = null, hlColor = "#fff066", hlIdx = 1;   // penColor が null のときは層の色
+function inkOf(st) { return st.c || colorOf(st.L); }
+// 蛍光ペン：1本を1回で描く（かさなった所が濃くならないように）。かけ算の重ね方で、下の字が見える
+function drawHL(c, st) {
+  const P = st.pts;
+  c.save(); c.globalCompositeOperation = "multiply"; c.strokeStyle = st.c || "#fff066"; c.lineCap = "round"; c.lineJoin = "round"; c.lineWidth = st.base;
+  c.beginPath(); c.moveTo(P[0][0], P[0][1]);
+  if (P.length === 1) c.lineTo(P[0][0] + 0.01, P[0][1]);
+  for (let k = 1; k < P.length; k++) { const m = mid(P[k - 1], P[k]); c.quadraticCurveTo(P[k - 1][0], P[k - 1][1], m[0], m[1]); }
+  if (P.length > 1) c.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+  c.stroke(); c.restore();
+}       // 細・中・太（ポイント）
 const ERASER_PX = [8, 22, 48];          // 消しゴムの大きさ 小・中・大（画面の点）
 
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
@@ -263,16 +279,16 @@ function redraw() {
   const [vx1, vy1] = [(W - view.x) / view.s, (H - view.y) / view.s];
   if (paper.bg) { if (showL.bg && window.drawBg) drawBg(ctx); }
   else if (paper.grid) drawGrid(ctx, vx0, vy0, vx1, vy1);
-  for (const st of strokes) {
-    if (!showL[st.L || "hand"]) continue;
+  for (const hl of [true, false]) for (const st of strokes) {
+    if (!!st.hl !== hl || !showL[st.L || "hand"]) continue;
     const b = st.bb, pad = st.base * 2;
     if (b[2] + pad < vx0 || b[0] - pad > vx1 || b[3] + pad < vy0 || b[1] - pad > vy1) continue;
-    inkStyle(ctx, colorOf(st.L)); drawStroke(ctx, st);
+    if (hl) drawHL(ctx, st); else { inkStyle(ctx, inkOf(st)); drawStroke(ctx, st); }
   }
   ctx.restore();
   if (window.drawMeas) drawMeas(ctx);
-  if (cur) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
-    for (let k = 1; k < cur.pts.length; k++) drawPiece(ctx, cur, k); ctx.restore(); }
+  if (cur) { pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, inkOf(cur));
+    if (cur.hl) drawHL(ctx, cur); else for (let k = 1; k < cur.pts.length; k++) drawPiece(ctx, cur, k); ctx.restore(); }
   document.getElementById("zoom").textContent = Math.round(view.s / baseScale() * 100) + "%";
   updateButtons();
 }
@@ -291,19 +307,27 @@ function penDown(e) {
   if (tool === "measure") { measDown(e); return; }
   if (tool === "line") { lineDown(e); return; }
   if (tool === "select") { selDown(e); return; }
-  if (tool !== "pen") { eraseStart(e); return; }
+  if (tool !== "pen" && tool !== "hl") { eraseStart(e); return; }
   smP = e.pointerType === "pen" ? (e.pressure || 0.3) : 0.5;
   const [x, y] = toPage(e.clientX, e.clientY);
-  cur = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
+  cur = tool === "hl"
+    ? {id: nextId++, ord: nextId, L: activeL, base: HL_BASE[hlIdx], pr: false, hl: true, c: hlColor, pts: [[x, y, 0.5]]}
+    : {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
+  if (!cur.hl && penColor) cur.c = penColor;
 }
 function penMove(e) {
   if (tool === "measure") { measMove(e); return; }
   if (tool === "line") { lineMove(e); return; }
   if (tool === "select") { selMove(e); return; }
-  if (tool !== "pen") { eraseMove(e); return; }
+  if (tool !== "pen" && tool !== "hl") { eraseMove(e); return; }
   if (!cur) return;
+  if (cur.hl) {     // 蛍光ペンは、毎回描きなおす
+    const [x, y] = toPage(e.clientX, e.clientY), last = cur.pts[cur.pts.length - 1];
+    if (Math.hypot(x - last[0], y - last[1]) >= 0.6 / view.s) { cur.pts.push([x, y, 0.5]); redraw(); }
+    return;
+  }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
+  pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, inkOf(cur));
   for (const ev of (evs.length ? evs : [e])) {
     const [x, y] = toPage(ev.clientX, ev.clientY);
     const last = cur.pts[cur.pts.length - 1];
@@ -317,7 +341,7 @@ function penMove(e) {
   clearLive();
   const pr = e.getPredictedEvents ? e.getPredictedEvents() : [];
   if (pr.length) {
-    pageTransform(lctx); inkStyle(lctx, colorOf(cur.L));
+    pageTransform(lctx); inkStyle(lctx, inkOf(cur));
     const last = cur.pts[cur.pts.length - 1];
     lctx.beginPath(); lctx.moveTo(last[0], last[1]);
     for (const ev of pr) { const [x, y] = toPage(ev.clientX, ev.clientY); lctx.lineTo(x, y); }
@@ -328,12 +352,13 @@ function penUp(e) {
   if (tool === "measure") { measUp(e); penId = null; return; }
   if (tool === "line") { lineUp(e); penId = null; return; }
   if (tool === "select") { selUp(e); penId = null; return; }
-  if (tool !== "pen") { eraseEnd(e); penId = null; return; }
+  if (tool !== "pen" && tool !== "hl") { eraseEnd(e); penId = null; return; }
   clearLive();
   if (cur) {
-    pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
-    drawTail(ctx, cur); ctx.restore();
+    if (!cur.hl) { pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, inkOf(cur));
+      drawTail(ctx, cur); ctx.restore(); }
     calcBB(cur); strokes.push(cur);
+    if (cur.hl) { const c0 = cur; cur = null; redraw(); cur = c0; }
     pushAction({t: "add", s: cur});
     cur = null;
   }
@@ -416,6 +441,7 @@ function eraseAt(a, b) {
       for (const pts of pieces) {
         if (pts.length < 2) continue;
         const ns = {id: nextId++, ord: st.ord + (++k) * 1e-6, L: st.L, base: st.base, pr: st.pr, pts};
+        if (st.c) ns.c = st.c; if (st.hl) ns.hl = true;
         calcBB(ns); out.push(ns);
       }
     }
@@ -565,6 +591,7 @@ const $ = id => document.getElementById(id);
 function setTool(t) {
   tool = t;
   $("bPen").classList.toggle("on", t === "pen");
+  $("bHl").classList.toggle("on", t === "hl");
   $("bErLine").classList.toggle("on", t === "erLine");
   $("bErPart").classList.toggle("on", t === "erPart");
   $("bMeas").classList.toggle("on", t === "measure");
@@ -575,12 +602,13 @@ function setTool(t) {
 }
 // 太さのボタンは、ペンのときは 細・中・太、消しゴムのときは 小・中・大
 function showSize() {
-  const er = tool === "erLine" || tool === "erPart", idx = er ? erIdx : penIdx;
+  const er = tool === "erLine" || tool === "erPart", idx = er ? erIdx : tool === "hl" ? hlIdx : penIdx;
   const names = er ? ["消し<br>小", "消し<br>中", "消し<br>大"] : ["細", "中", "太"];
   ["bS1", "bS2", "bS3"].forEach((id, k) => { $(id).innerHTML = names[k]; $(id).classList.toggle("on", k === idx); });
 }
-function setSize(i) { if (tool === "erLine" || tool === "erPart") erIdx = i; else penIdx = i; showSize(); }
+function setSize(i) { if (tool === "erLine" || tool === "erPart") erIdx = i; else if (tool === "hl") hlIdx = i; else penIdx = i; showSize(); }
 $("bPen").onclick = () => setTool("pen");
+$("bHl").onclick = () => setTool("hl");
 $("bErLine").onclick = () => setTool("erLine");
 $("bErPart").onclick = () => setTool("erPart");
 $("bS1").onclick = () => setSize(0); $("bS2").onclick = () => setSize(1); $("bS3").onclick = () => setSize(2);
@@ -630,7 +658,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-17";
+const VER = "12/15-18";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -645,10 +673,11 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-17"></script>
-<script src="memo3.js?v=12-15-17"></script>
-<script src="memo4.js?v=12-15-17"></script>
-<script src="memo5.js?v=12-15-17"></script>
-<script src="memo6.js?v=12-15-17"></script>
+<script src="memo2.js?v=12-15-18"></script>
+<script src="memo3.js?v=12-15-18"></script>
+<script src="memo4.js?v=12-15-18"></script>
+<script src="memo5.js?v=12-15-18"></script>
+<script src="memo6.js?v=12-15-18"></script>
+<script src="memo7.js?v=12-15-18"></script>
 </body>
 </html>
