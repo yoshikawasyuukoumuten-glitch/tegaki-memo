@@ -1,0 +1,1 @@
+pdf.js 6.5.438（Mozilla、Apache-2.0）。npm の pdfjs-dist から 2026-12-15 に取得（sha512 確認済み）。legacy/build を使う。

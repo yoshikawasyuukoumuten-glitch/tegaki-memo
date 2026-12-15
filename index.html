@@ -38,6 +38,12 @@
   .drop.open{display:flex}
   .drop .note{font-size:13px;color:#555}
   button.sm{min-width:40px;padding:0 6px}
+  #layerBox .ly{display:flex;align-items:center;gap:4px;padding-right:10px;border-right:1px solid #ddd}
+  #layerBox .ly:last-child{border-right:none}
+  #layerBox button.sel{min-width:96px}
+  #layerBox button.eye{min-width:64px;font-size:13px}
+  #layerBox button.eye.off{background:#eee;color:#888}
+  .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:middle}
   #title{font-size:14px;color:#222;font-weight:bold;display:inline-block;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
   #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:20;background:rgba(40,40,40,.92);color:#fff;
     padding:12px 18px;border-radius:12px;font-size:15px;max-width:86vw;display:none;line-height:1.4}
@@ -68,9 +74,12 @@
     <button id="bS1">細</button><button id="bS2" class="on">中</button><button id="bS3">太</button>
     <button id="bPr" class="on">筆圧<br>あり</button>
   </div>
-  <div class="grp">
+  <div class="grp" style="display:none">
     <button id="bUndo"><span class="ic">↶</span>戻す</button>
     <button id="bRedo"><span class="ic">↷</span>やり直す</button>
+  </div>
+  <div class="grp">
+    <button id="bLayer">層<br><span id="lyName">● 手書き</span></button>
   </div>
   <div class="grp">
     <button id="bSave"><span class="ic">⤓</span>保存</button>
@@ -88,11 +97,14 @@
 <div id="fileBox" class="drop">
     <button id="bNewMemo">新しい<br>メモ</button>
     <button id="bOpen">開く<br>（ドライブ）</button>
+    <button id="bImport">図面PDFを<br>読み込む</button>
+    <input type="file" id="fImport" accept="application/pdf,.pdf" style="display:none">
     <div class="note" id="fileNote"></div>
   </div>
+<div id="layerBox" class="drop"></div>
 <div id="pageBox" class="drop">
     <button id="bAddPage">後ろに<br>ページを足す</button>
-    <button id="bClear">このページを<br>白紙に</button>
+    <button id="bClear">この層を<br>白紙に</button>
     <button id="bDelPage">このページを<br>消す</button>
   </div>
 <div id="paperBox" class="drop">
@@ -101,7 +113,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-7</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-8</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -122,11 +134,16 @@ let paper = {size: "A4", dir: "縦", grid: false};
 try { Object.assign(paper, JSON.parse(localStorage.getItem("tegaki-paper") || "{}")); } catch (e) {}
 let PAGE_W = 595, PAGE_H = 842;
 function applyPaper() {
-  const [a, b] = PAPERS[paper.size];
-  const [w, h] = paper.dir === "縦" ? [a, b] : [b, a];
-  PAGE_W = w * MM; PAGE_H = h * MM;
-  localStorage.setItem("tegaki-paper", JSON.stringify(paper));
-  document.getElementById("bPaper").innerHTML = "紙<br>" + paper.size + paper.dir + (paper.grid ? " 方眼" : " 白紙");
+  if (paper.bg) {
+    PAGE_W = paper.bg.w; PAGE_H = paper.bg.h;
+    document.getElementById("bPaper").innerHTML = "紙<br>図面";
+  } else {
+    const [a, b] = PAPERS[paper.size];
+    const [w, h] = paper.dir === "縦" ? [a, b] : [b, a];
+    PAGE_W = w * MM; PAGE_H = h * MM;
+    localStorage.setItem("tegaki-paper", JSON.stringify({size: paper.size, dir: paper.dir, grid: paper.grid}));
+    document.getElementById("bPaper").innerHTML = "紙<br>" + paper.size + paper.dir + (paper.grid ? " 方眼" : " 白紙");
+  }
   document.querySelectorAll("#paperBox button").forEach(b => b.classList.toggle("on",
     (b.dataset.k === "grid" ? String(paper.grid) : paper[b.dataset.k]) === b.dataset.v));
 }
@@ -145,6 +162,11 @@ function drawGrid(c, x0, y0, x1, y1) {
   }
 }
 const INK = "#111";
+// 層：図面（いちばん下・書けない）／手書き 黒／寸法 青／指示 赤
+const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}];
+let activeL = "hand";
+const showL = {bg: true, hand: true, dim: true, note: true};
+const colorOf = id => (LAYERS.find(l => l.id === id) || LAYERS[0]).color;
 const PEN_BASE = [0.8, 1.4, 2.4];       // 細・中・太（ポイント）
 const ERASER_PX = [8, 22, 48];          // 消しゴムの大きさ 小・中・大（画面の点）
 
@@ -216,7 +238,7 @@ function drawStroke(c, st) {
   for (let k = 1; k < st.pts.length; k++) drawPiece(c, st, k);
   drawTail(c, st);
 }
-function inkStyle(c) { c.strokeStyle = INK; c.fillStyle = INK; c.lineCap = "round"; c.lineJoin = "round"; }
+function inkStyle(c, col) { c.strokeStyle = col || INK; c.fillStyle = col || INK; c.lineCap = "round"; c.lineJoin = "round"; }
 function pageTransform(c) { c.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); }
 
 function redraw() {
@@ -230,15 +252,16 @@ function redraw() {
   ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip();
   const [vx0, vy0] = [-view.x / view.s, -view.y / view.s];
   const [vx1, vy1] = [(W - view.x) / view.s, (H - view.y) / view.s];
-  if (paper.grid) drawGrid(ctx, vx0, vy0, vx1, vy1);
-  inkStyle(ctx);
+  if (paper.bg) { if (showL.bg && window.drawBg) drawBg(ctx); }
+  else if (paper.grid) drawGrid(ctx, vx0, vy0, vx1, vy1);
   for (const st of strokes) {
+    if (!showL[st.L || "hand"]) continue;
     const b = st.bb, pad = st.base * 2;
     if (b[2] + pad < vx0 || b[0] - pad > vx1 || b[3] + pad < vy0 || b[1] - pad > vy1) continue;
-    drawStroke(ctx, st);
+    inkStyle(ctx, colorOf(st.L)); drawStroke(ctx, st);
   }
   ctx.restore();
-  if (cur) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx);
+  if (cur) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
     for (let k = 1; k < cur.pts.length; k++) drawPiece(ctx, cur, k); ctx.restore(); }
   document.getElementById("zoom").textContent = Math.round(view.s / baseScale() * 100) + "%";
   updateButtons();
@@ -258,13 +281,13 @@ function penDown(e) {
   if (tool !== "pen") { eraseStart(e); return; }
   smP = e.pointerType === "pen" ? (e.pressure || 0.3) : 0.5;
   const [x, y] = toPage(e.clientX, e.clientY);
-  cur = {id: nextId++, ord: nextId, base: PEN_BASE[penIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
+  cur = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
 }
 function penMove(e) {
   if (tool !== "pen") { eraseMove(e); return; }
   if (!cur) return;
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx);
+  pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
   for (const ev of (evs.length ? evs : [e])) {
     const [x, y] = toPage(ev.clientX, ev.clientY);
     const last = cur.pts[cur.pts.length - 1];
@@ -278,7 +301,7 @@ function penMove(e) {
   clearLive();
   const pr = e.getPredictedEvents ? e.getPredictedEvents() : [];
   if (pr.length) {
-    pageTransform(lctx); inkStyle(lctx);
+    pageTransform(lctx); inkStyle(lctx, colorOf(cur.L));
     const last = cur.pts[cur.pts.length - 1];
     lctx.beginPath(); lctx.moveTo(last[0], last[1]);
     for (const ev of pr) { const [x, y] = toPage(ev.clientX, ev.clientY); lctx.lineTo(x, y); }
@@ -289,7 +312,7 @@ function penUp(e) {
   if (tool !== "pen") { eraseEnd(e); penId = null; return; }
   clearLive();
   if (cur) {
-    pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx);
+    pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx, colorOf(cur.L));
     drawTail(ctx, cur); ctx.restore();
     calcBB(cur); strokes.push(cur);
     pushAction({t: "add", s: cur});
@@ -341,6 +364,7 @@ function eraseAt(a, b) {
   let changed = false;
   const out = [];
   for (const st of strokes) {
+    if ((st.L || "hand") !== activeL) { out.push(st); continue; }
     const bb = st.bb, w = st.base * 1.5;
     if (bb[2] + w < bx0 || bb[0] - w > bx1 || bb[3] + w < by0 || bb[1] - w > by1) { out.push(st); continue; }
     const hit = q => distSeg(q, a, b) <= r + widthOf(st, q[2]) / 2;
@@ -372,7 +396,7 @@ function eraseAt(a, b) {
       let k = 0;
       for (const pts of pieces) {
         if (pts.length < 2) continue;
-        const ns = {id: nextId++, ord: st.ord + (++k) * 1e-6, base: st.base, pr: st.pr, pts};
+        const ns = {id: nextId++, ord: st.ord + (++k) * 1e-6, L: st.L, base: st.base, pr: st.pr, pts};
         calcBB(ns); out.push(ns);
       }
     }
@@ -567,21 +591,23 @@ function toggleDrop(id) {
   resize();
 }
 function closeDrops() { let any = false; for (const d of document.querySelectorAll(".drop.open")) { d.classList.remove("open"); any = true; } if (any) resize(); }
-$("bPaper").onclick = () => toggleDrop("paperBox");
+$("bPaper").onclick = () => { if (paper.bg) { toast("図面のページは、図面の大きさのままです"); return; } toggleDrop("paperBox"); };
 document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
   const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
   applyPaper(); fit(); markDirty();
 });
 cv.addEventListener("pointerdown", closeDrops);
 $("bClear").onclick = () => {
-  if (!strokes.length) return;
-  if (!confirm("書いたものを全部消して白紙にしますか？（「戻す」で戻せます）")) return;
-  pushAction({t: "erase", rem: strokes.slice(), add: []}); strokes = []; redraw(); closeDrops();
+  const nm = (LAYERS.find(l => l.id === activeL) || {}).name;
+  const mine = strokes.filter(st => (st.L || "hand") === activeL);
+  if (!mine.length) { toast("このページの「" + nm + "」の層には、何も書いてありません"); return; }
+  if (!confirm("このページの「" + nm + "」の層に書いたものを全部消しますか？（「戻す」で戻せます）")) return;
+  pushAction({t: "erase", rem: mine, add: []}); strokes = strokes.filter(st => !mine.includes(st)); redraw(); closeDrops();
 };
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-7";
+const VER = "12/15-8";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -596,6 +622,7 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-7"></script>
+<script src="memo2.js?v=12-15-8"></script>
+<script src="memo3.js?v=12-15-8"></script>
 </body>
 </html>

@@ -6,7 +6,8 @@
 let pages = [], pi = 0;
 let meta = {};          // {site, siteId, folderId, name, base, date, jsonId, pdfId}
 let dirty = false;
-function newPage(pp) { return {paper: Object.assign({size: "A4", dir: "縦", grid: false}, pp || {}), strokes: [], undo: [], redo: []}; }
+let sources = {};        // 読み込んだ図面PDF {id: {name, driveId, driveName}}。中身は iPad の中（IndexedDB）とドライブ
+function newPage(pp) { const p = Object.assign({size: "A4", dir: "縦", grid: false}, pp || {}); if (!p.bg) delete p.bg; return {paper: p, strokes: [], undo: [], redo: []}; }
 function stashPage() { const p = pages[pi]; if (!p) return; p.strokes = strokes; p.undo = undoStack; p.redo = redoStack; p.paper = paper; }
 function showPage(i) {
   stashPage();
@@ -24,9 +25,10 @@ $("bNext").onclick = () => showPage(pi + 1);
 $("bPage").onclick = () => toggleDrop("pageBox");
 $("bAddPage").onclick = () => {
   stashPage();
-  pages.splice(pi + 1, 0, newPage(Object.assign({}, paper)));
+  const np = Object.assign({}, paper); delete np.bg;
+  pages.splice(pi + 1, 0, newPage(np));
   markDirty(); closeDrops(); showPage(pi + 1);
-  toast((pi + 1) + "ページ目を足しました（紙は前のページと同じ）");
+  toast((pi + 1) + "ページ目を足しました（紙は前のページと同じ。図面のあとは白い紙）");
 };
 $("bDelPage").onclick = () => {
   if (pages.length === 1) { toast("ページが1つだけなので消せません。「このページを白紙に」を使ってください"); return; }
@@ -41,7 +43,7 @@ $("bDelPage").onclick = () => {
 let lsTimer = null;
 function markDirty() { dirty = true; showTitle(); clearTimeout(lsTimer); lsTimer = setTimeout(localSave, 800); }
 function localSave() {
-  try { stashPage(); localStorage.setItem("tegaki-current", JSON.stringify({memo: serialize(), meta, dirty, pi})); }
+  try { stashPage(); localStorage.setItem("tegaki-current", JSON.stringify({memo: serialize(), meta, dirty, pi, activeL, showL})); }
   catch (e) { toast("iPad の中に覚えきれませんでした。早めに保存してください"); }
 }
 function showTitle() {
@@ -54,11 +56,12 @@ function showTitle() {
 const r2 = v => Math.round(v * 100) / 100;
 function serialize() {
   return {
-    kind: "手書きメモ", ver: 1, app: VER, name: meta.name || "", site: meta.site || "", saved: new Date().toISOString(),
+    kind: "手書きメモ", ver: 2, app: VER, name: meta.name || "", site: meta.site || "", saved: new Date().toISOString(),
+    sources,
     pages: pages.map(p => ({
       paper: p.paper,
-      layers: [{id: "hand", name: "手書き", color: "#111111", show: true,
-        strokes: p.strokes.map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); return {b: st.base, pr: st.pr ? 1 : 0, p: a}; })}]
+      layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
+        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); return {b: st.base, pr: st.pr ? 1 : 0, p: a}; })}))
     }))
   };
 }
@@ -69,20 +72,21 @@ function deserialize(d) {
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;
-      const st = {id: nextId++, ord: nextId, base: j.b, pr: !!j.pr, pts}; calcBB(st); p.strokes.push(st);
+      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; calcBB(st); p.strokes.push(st);
     }
+    p.strokes.sort((a, b) => a.ord - b.ord);
     return p;
   });
 }
 function loadMemo(d, m, page) {
-  pages = deserialize(d); meta = m || {};
+  pages = deserialize(d); meta = m || {}; sources = d.sources || {};
   pi = Math.max(0, Math.min(page || 0, pages.length - 1));
   const p = pages[pi]; strokes = p.strokes; undoStack = p.undo; redoStack = p.redo; paper = p.paper;
   applyPaper(); fit(); showPageNo(); showTitle();
 }
 function startNew() {
   let pp = {}; try { pp = JSON.parse(localStorage.getItem("tegaki-paper") || "{}"); } catch (e) {}
-  pages = [newPage(pp)]; pi = 0; meta = {}; dirty = false;
+  pages = [newPage(pp)]; pi = 0; meta = {}; dirty = false; sources = {};
   const p = pages[0]; strokes = p.strokes; undoStack = p.undo; redoStack = p.redo; paper = p.paper;
   applyPaper(); fit(); showPageNo(); showTitle();
 }
@@ -206,11 +210,12 @@ $("bSave").onclick = async () => {
     toast("保存しています…", 60000);
     if (!meta.folderId) meta.folderId = await gFolder(meta.siteId, "メモアプリ");
     const today = ymd();
-    const body = JSON.stringify(serialize());
+    await uploadSources();
+    const body2 = JSON.stringify(serialize());
     const pdf = await makePdf();
     if (meta.jsonId && meta.date === today) {
       // 同じ日：同じファイルに上書き
-      await gUpload(null, null, body, "application/json", meta.jsonId);
+      await gUpload(null, null, body2, "application/json", meta.jsonId);
       if (meta.pdfId) await gUpload(null, null, pdf, "application/pdf", meta.pdfId);
       else meta.pdfId = (await gUpload(meta.base + ".pdf", meta.folderId, pdf, "application/pdf")).id;
     } else {
@@ -218,7 +223,7 @@ $("bSave").onclick = async () => {
       let base = today + "_" + meta.name, k = 1;
       const have = new Set((await gList(`'${meta.folderId}' in parents`)).map(f => f.name));
       while (have.has(base + "_元データ.json") || have.has(base + ".pdf")) base = today + "_" + meta.name + "_" + (++k);
-      const j = await gUpload(base + "_元データ.json", meta.folderId, body, "application/json");
+      const j = await gUpload(base + "_元データ.json", meta.folderId, body2, "application/json");
       const p = await gUpload(base + ".pdf", meta.folderId, pdf, "application/pdf");
       if (meta.jsonId) {
         const fu = await gFolder(meta.siteId, "不要");
@@ -232,6 +237,29 @@ $("bSave").onclick = async () => {
   } catch (e) { toast(e.message, 8000); }
   finally { busy = false; $("bSave").disabled = false; }
 };
+
+// 読み込んだ図面PDF（元の形のまま）を、同じ メモアプリ フォルダに1回だけ入れる
+async function uploadSources() {
+  const used = new Set(pages.map(p => p.paper.bg && p.paper.bg.src).filter(Boolean));
+  for (const id of used) {
+    const sc = sources[id];
+    if (!sc || sc.driveId) continue;
+    const bytes = await idbGet(id);
+    if (!bytes) throw new Error("図面PDF「" + sc.name + "」の中身が iPad にありません。もう一度読み込んでください");
+    const nm = ymd() + "_元図面_" + cleanName(sc.name.replace(/\.pdf$/i, "")) + ".pdf";
+    const r = await gUpload(nm, meta.folderId, bytes, "application/pdf");
+    sc.driveId = r.id; sc.driveName = nm;
+  }
+}
+// 開いたメモの図面PDFが iPad に無ければ、ドライブから取ってくる
+async function fetchSources() {
+  for (const [id, sc] of Object.entries(sources)) {
+    if (await idbGet(id)) continue;
+    if (!sc.driveId) continue;
+    const buf = new Uint8Array(await (await gd(`drive/v3/files/${sc.driveId}?alt=media`)).arrayBuffer());
+    await idbPut(id, buf);
+  }
+}
 
 // ===== 開く =====
 $("bOpen").onclick = async () => {
@@ -258,6 +286,8 @@ $("bOpen").onclick = async () => {
     const base = pick.name.replace(/_元データ\.json$/, "");
     const pdf = all.find(x => x.name === base + ".pdf");
     const m = /^(\d{6})_(.*)$/.exec(base);
+    sources = d.sources || {};
+    await fetchSources();
     loadMemo(d, {site: s.name, siteId: s.id, folderId: f.id, name: d.name || (m ? m[2] : base), base, date: m ? m[1] : "", jsonId: pick.id, pdfId: pdf ? pdf.id : null});
     dirty = false; localSave(); showTitle();
     toast("開きました：" + base + "（" + pages.length + "ページ）");
@@ -266,12 +296,16 @@ $("bOpen").onclick = async () => {
 
 // ===== PDF（見えている線を重ねた1冊。紙の大きさはページごと）=====
 const pn = v => (Math.round(v * 100) / 100).toString();
-function pageOps(pg) {
-  const [a, b] = PAPERS[pg.paper.size];
-  const [w, h] = pg.paper.dir === "縦" ? [a * MM, b * MM] : [b * MM, a * MM];
+const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map(v => pn(v)).join(" "); };
+function pageOps(pg, hasImg) {
+  let w, h;
+  if (pg.paper.bg) { w = pg.paper.bg.w; h = pg.paper.bg.h; }
+  else { const [a, b] = PAPERS[pg.paper.size]; [w, h] = pg.paper.dir === "縦" ? [a * MM, b * MM] : [b * MM, a * MM]; }
   const Y = y => pn(h - y), X = pn;
-  const o = ["1 J 1 j"];
-  if (pg.paper.grid) {
+  const o = [];
+  if (hasImg) o.push(`q ${pn(w)} 0 0 ${pn(h)} 0 0 cm /Im0 Do Q`);
+  o.push("1 J 1 j");
+  if (pg.paper.grid && !pg.paper.bg) {
     const st = 5 * MM;
     for (const major of [false, true]) {
       o.push(major ? "0.77 G 0.35 w" : "0.89 G 0.25 w");
@@ -279,8 +313,11 @@ function pageOps(pg) {
       for (let j = 0; j * st <= h + 0.01; j++) if ((j % 2 === 0) === major) o.push(`0 ${Y(j * st)} m ${pn(w)} ${Y(j * st)} l S`);
     }
   }
-  o.push("0.067 G 0.067 g");
+  let col = "";
   for (const st of pg.strokes) {
+    if (!showL[st.L || "hand"]) continue;
+    const c0 = rgb(colorOf(st.L));
+    if (c0 !== col) { o.push(`${c0} RG ${c0} rg`); col = c0; }
     const P = st.pts, n = P.length;
     if (n === 1) { const r = widthOf(st, P[0][2]); o.push(`${pn(r)} w ${X(P[0][0])} ${Y(P[0][1])} m ${X(P[0][0])} ${Y(P[0][1])} l S`); continue; }
     for (let k = 1; k < n; k++) {
@@ -310,13 +347,23 @@ async function makePdf() {
   const n = pages.length;
   objs.push(["<< /Type /Catalog /Pages 2 0 R >>"]);
   objs.push([`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${3 + i * 2} 0 R`).join(" ")}] >>`]);
+  // ページの番号：1=カタログ 2=ページの束、そのあと ページごとに [ページ, 中身, (図面の絵)]
+  const kids = [];
+  const body = [];
   for (let i = 0; i < n; i++) {
-    const {w, h, ops} = pageOps(pages[i]);
+    const pg = pages[i];
+    const img = (pg.paper.bg && showL.bg && window.bgJpeg) ? await bgJpeg(pg.paper.bg) : null;
+    const {w, h, ops} = pageOps(pg, !!img);
     const raw = enc.encode(ops), z = await deflate(raw);
     const data = z || raw;
-    objs.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${4 + i * 2} 0 R /Resources << >> >>`]);
-    objs.push([`<< /Length ${data.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`, data, "\nendstream"]);
+    const pid = 3 + body.length, cid = pid + 1, iid = img ? pid + 2 : 0;
+    kids.push(pid);
+    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${img ? `/XObject << /Im0 ${iid} 0 R >>` : ""} >> >>`]);
+    body.push([`<< /Length ${data.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`, data, "\nendstream"]);
+    if (img) body.push([`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`, img.bytes, "\nendstream"]);
   }
+  objs[1] = [`<< /Type /Pages /Count ${n} /Kids [${kids.map(k => k + " 0 R").join(" ")}] >>`];
+  objs.push(...body);
   const parts = [], offs = []; let len = 0;
   const put = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
   put("%PDF-1.4\n"); put(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
@@ -334,7 +381,7 @@ async function makePdf() {
   try { saved = JSON.parse(localStorage.getItem("tegaki-current") || "null"); } catch (e) {}
   resize();
   if (saved && saved.memo) {
-    try { loadMemo(saved.memo, saved.meta || {}, saved.pi || 0); dirty = !!saved.dirty; showTitle(); }
+    try { if (saved.showL) Object.assign(showL, saved.showL); if (saved.activeL) activeL = saved.activeL; loadMemo(saved.memo, saved.meta || {}, saved.pi || 0); dirty = !!saved.dirty; showTitle(); }
     catch (e) { startNew(); }
   } else startNew();
   initFloat();
