@@ -82,3 +82,27 @@ drawMeas = function (c) {
 window.drawMeas = drawMeas;
 
 applyPaper(); redraw();
+
+// ===== 選んだものをコピーする（少しずらして置き、写しを選んだ状態にする）=====
+function copySel() {
+  const old = liveSel(); if (!old.length) return;
+  const d = paper.sc && paper.grid && !paper.bg ? gridStep(paper) * 2 : 24 / view.s;   // 縮尺の紙では方眼2ますずらす
+  const gmap = {};
+  const neu = old.map(s => {
+    const n = copyStroke(s);
+    n.pts = s.pts.map(q => [q[0] + d, q[1] + d, q[2]]); n.ord = nextId++ + 0.5; calcBB(n);
+    if (s.g) n.g = gmap[s.g] || (gmap[s.g] = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
+    return n;
+  });
+  strokes.push(...neu); sortStrokes();
+  pushAction({t: "keep", rem: [], add: neu});
+  sel = neu; showSelBox(); redraw();
+  toast("コピーしました。写しを選んでいるので、中を押して動かせます");
+}
+const _showSelBox12 = showSelBox;
+showSelBox = function () {
+  _showSelBox12();
+  const del = $("sDel"); if (!del) return;
+  const b = document.createElement("button"); b.id = "sCopy"; b.textContent = "コピー";
+  del.parentNode.insertBefore(b, del); b.onclick = copySel;
+};
