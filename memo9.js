@@ -48,3 +48,16 @@ $("bErPart").onclick = () => setTool("erPart");
 const _onTool9 = window.onToolChange;
 window.onToolChange = t => { if (_onTool9) _onTool9(t); showOpts(); };
 showOpts(); resize(); fit();
+
+// ===== 層を上の段に並べる（押すと、その層で書く）=====
+function showLyChips() {
+  $("lyBtns").innerHTML = LAYERS.map(L => `<button class="lyc ${L.id === activeL ? "on" : ""} ${showL[L.id] ? "" : "hid"}" data-ly="${L.id}"><span class="dot" style="background:${L.color}"></span>${L.name}</button>`).join("");
+  $("lyBtns").querySelectorAll("[data-ly]").forEach(b => b.onclick = () => {
+    activeL = b.dataset.ly; showL[activeL] = true;
+    if (tool === "select" || tool === "measure") setTool("pen");
+    showLayers(); redraw(); localSave();
+  });
+}
+const _showLayers9 = showLayers;
+showLayers = function () { _showLayers9(); showLyChips(); };
+showLyChips(); resize();
