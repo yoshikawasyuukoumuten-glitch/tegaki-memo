@@ -176,6 +176,7 @@ function lineUp() {
   P.forEach((q, i) => { pts.push([q[0], q[1], 0.5]); if (i > 0 && i < P.length - 1) pts.push([q[0], q[1], 0.5]); });   // 角をとがらせる
   const st = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: false, pts};
   if (penColor) st.c = penColor;
+  if (window.lineDash) st.d = lineDash;
   calcBB(st); strokes.push(st); pushAction({t: "add", s: st});
   redraw();
 }
@@ -201,7 +202,7 @@ const _drawMeas = drawMeas;
 drawMeas = function (c) {
   _drawMeas(c);
   if (lineCur && lineCur.pi === pi) {
-    c.save(); inkStyle(c, penColor || colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
+    c.save(); inkStyle(c, penColor || colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx]; if (window.lineDash && window.dashFor) c.setLineDash(dashFor(lineDash, PEN_BASE[penIdx]));
     const P = lineShape === "rect" ? rectPts(lineCur.a, lineCur.b) : [lineCur.a, lineCur.b];
     c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) c.lineTo(q[0], q[1]); c.stroke(); c.restore();
   }

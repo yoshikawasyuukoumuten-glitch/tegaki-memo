@@ -61,7 +61,7 @@ function serialize() {
     pages: pages.map(p => ({
       paper: p.paper, scale: p.scale || null,
       layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
-        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; if (st.g) o.g = st.g; return o; })}))
+        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; if (st.g) o.g = st.g; if (st.d) o.d = st.d; return o; })}))
     }))
   };
 }
@@ -73,7 +73,7 @@ function deserialize(d) {
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;
-      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; if (j.g) st.g = j.g; calcBB(st); p.strokes.push(st);
+      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; if (j.g) st.g = j.g; if (j.d) st.d = j.d; calcBB(st); p.strokes.push(st);
     }
     p.strokes.sort((a, b) => a.ord - b.ord);
     return p;
@@ -345,6 +345,10 @@ function pageOps(pg, hasImg, phs) {
     const c0 = rgb(inkOf(st));
     if (c0 !== col) { o.push(`${c0} RG ${c0} rg`); col = c0; }
     const P = st.pts, n = P.length;
+    if (st.d && window.DASH && DASH[st.d] && n > 1) {     // 点線・一点鎖線・二点鎖線（筆圧なしの線）
+      o.push(`[${dashFor(st.d, st.base).map(pn).join(" ")}] 0 d ${pn(st.base)} w ${X(P[0][0])} ${Y(P[0][1])} m ` + P.slice(1).map(q => `${X(q[0])} ${Y(q[1])} l`).join(" ") + " S [] 0 d");
+      continue;
+    }
     if (n === 1) { const r = widthOf(st, P[0][2]); o.push(`${pn(r)} w ${X(P[0][0])} ${Y(P[0][1])} m ${X(P[0][0])} ${Y(P[0][1])} l S`); continue; }
     for (let k = 1; k < n; k++) {
       if (k === 1) {

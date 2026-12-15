@@ -36,6 +36,7 @@ const EQUIP = {
     {n: "分電盤", f: r => ({L: [rect(2.2 * r, 1.2 * r), [[-1.1 * r, 0.6 * r], [1.1 * r, -0.6 * r]]]})},
     {n: "テレビ", f: r => ({L: [circ(r)].concat(txt("TV", 0.75 * r))})},
     {n: "LAN", f: r => ({L: [circ(r)].concat(txt("LAN", 0.55 * r))})},
+    {n: "電話", f: r => ({L: [circ(r)].concat(txt("TEL", 0.55 * r))})},
   ],
   水道: [
     {n: "給水<br>(水)", f: r => ({L: [circ(r)].concat(txt("W", 0.85 * r))})},
