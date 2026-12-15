@@ -37,6 +37,7 @@ function showHint() {
   let h = HINTS[tool] || "";
   const box = {line: "lineBox", measure: "measBox", select: "selBox"}[tool];
   if (box) { const n = $(box).querySelector('.note[style*="flex-basis"]'); if (n) h = n.textContent; }
+  if ((tool === "erLine" || tool === "erPart") && window.erHlOnly) h = h.replace(/（.*）。$/, "（蛍光ペンだけ。ペンの線は消えない）。");
   $("hintText").textContent = h;
 }
 new MutationObserver(showHint).observe($("opts"), {childList: true, subtree: true});
@@ -61,3 +62,17 @@ function showLyChips() {
 const _showLayers9 = showLayers;
 showLayers = function () { _showLayers9(); showLyChips(); };
 showLyChips(); resize();
+
+// ===== 蛍光ペンだけ消す（消しゴムの切りかえ）=====
+window.erHlOnly = localStorage.getItem("tegaki-erhl") === "1";
+function showErHl() {
+  const b = $("bErHl");
+  b.innerHTML = erHlOnly ? "蛍光ペン<br>だけ消す" : "消すもの<br>全部";
+  b.classList.toggle("on", erHlOnly);
+  b.style.display = (tool === "erLine" || tool === "erPart") ? "" : "none";
+  showHint();
+}
+$("bErHl").onclick = () => { erHlOnly = !erHlOnly; localStorage.setItem("tegaki-erhl", erHlOnly ? "1" : "0"); showErHl(); };
+const _showOpts9b = showOpts;
+showOpts = function () { _showOpts9b(); showErHl(); };
+showErHl();

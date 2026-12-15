@@ -84,7 +84,7 @@ function segsHere() {
 }
 
 // ===== 近くの交点・線の端を探す =====
-function distSeg(p, g) {
+function distSegG(p, g) {
   const dx = g[2] - g[0], dy = g[3] - g[1], L2 = dx * dx + dy * dy;
   let t = L2 ? ((p[0] - g[0]) * dx + (p[1] - g[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
   return Math.hypot(p[0] - g[0] - t * dx, p[1] - g[1] - t * dy);
@@ -119,7 +119,7 @@ function findSnap(p) {
       const a = S.grid.get(x + "," + y); if (a) for (const i of a) ids.add(i);
     }
   const near = [];
-  for (const i of ids) { const g = S.segs[i]; if (distSeg(p, g) <= R) near.push(g); if (near.length > 80) break; }
+  for (const i of ids) { const g = S.segs[i]; if (distSegG(p, g) <= R) near.push(g); if (near.length > 80) break; }
   for (const g of near) { tryPt([g[0], g[1]]); tryPt([g[2], g[3]]); }
   for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) { const q = cross(near[i], near[j]); if (q) tryPt(q); }
   return best;

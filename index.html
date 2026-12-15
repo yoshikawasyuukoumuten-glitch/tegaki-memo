@@ -130,7 +130,7 @@
 </div>
 <div id="opts">
   <div id="optPen" class="optrow open">
-    <button id="eLine">線ごと<br>消す</button><button id="bErPart">こすって<br>消す</button>
+    <button id="eLine">線ごと<br>消す</button><button id="bErPart">こすって<br>消す</button><button id="bErHl">消すもの<br>全部</button>
     <button id="bS1">細</button><button id="bS2" class="on">中</button><button id="bS3">太</button>
     <button id="bPr" class="on">筆圧<br>あり</button>
     <button id="bColor"><span class="ic"><span id="colDot" class="dot" style="background:#111"></span></span>色 ▾</button>
@@ -150,7 +150,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-23</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-25</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -438,7 +438,7 @@ function eraseAt(a, b) {
   let changed = false;
   const out = [];
   for (const st of strokes) {
-    if ((st.L || "hand") !== activeL) { out.push(st); continue; }
+    if ((st.L || "hand") !== activeL || (window.erHlOnly && !st.hl)) { out.push(st); continue; }
     const bb = st.bb, w = st.base * 1.5;
     if (bb[2] + w < bx0 || bb[0] - w > bx1 || bb[3] + w < by0 || bb[1] - w > by1) { out.push(st); continue; }
     const hit = q => distSeg(q, a, b) <= r + widthOf(st, q[2]) / 2;
@@ -697,7 +697,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-23";
+const VER = "12/15-25";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -712,13 +712,13 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-23"></script>
-<script src="memo3.js?v=12-15-23"></script>
-<script src="memo4.js?v=12-15-23"></script>
-<script src="memo5.js?v=12-15-23"></script>
-<script src="memo6.js?v=12-15-23"></script>
-<script src="memo7.js?v=12-15-23"></script>
-<script src="memo8.js?v=12-15-23"></script>
-<script src="memo9.js?v=12-15-23"></script>
+<script src="memo2.js?v=12-15-25"></script>
+<script src="memo3.js?v=12-15-25"></script>
+<script src="memo4.js?v=12-15-25"></script>
+<script src="memo5.js?v=12-15-25"></script>
+<script src="memo6.js?v=12-15-25"></script>
+<script src="memo7.js?v=12-15-25"></script>
+<script src="memo8.js?v=12-15-25"></script>
+<script src="memo9.js?v=12-15-25"></script>
 </body>
 </html>
