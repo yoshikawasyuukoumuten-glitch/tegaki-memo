@@ -56,7 +56,7 @@
     <button id="bFit">全体<br>表示</button>
     <button id="bClear">白紙に<br>する</button>
   </div>
-  <div id="info"><span id="ver">版 12/15-2</span><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+  <div id="info"><span id="ver">版 12/15-3</span><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="paperBox">
   <div class="row"><span>大きさ</span><button data-k="size" data-v="A4">A4</button><button data-k="size" data-v="A3">A3</button></div>
@@ -445,7 +445,9 @@ cv.addEventListener("wheel", e => {
   redraw();
 }, {passive: false});
 // Safari の拡大・長押しの虫めがねを止める
-document.addEventListener("touchmove", e => e.preventDefault(), {passive: false});
+// （ボタンの上では止めない。止めると iPad でボタンが押せないことがある）
+cv.addEventListener("touchstart", e => e.preventDefault(), {passive: false});
+cv.addEventListener("touchmove", e => e.preventDefault(), {passive: false});
 document.addEventListener("gesturestart", e => e.preventDefault());
 document.addEventListener("dblclick", e => e.preventDefault());
 
