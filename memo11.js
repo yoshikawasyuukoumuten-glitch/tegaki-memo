@@ -150,6 +150,6 @@ window.onToolChange = t => { if (_onTool11) _onTool11(t); if (t !== "equip") { e
 
 // 前の版で置いた記号（まとまり g がある線）は、開くと設備の層へ
 const _deserialize11 = deserialize;
-deserialize = function (d) { const ps = _deserialize11(d); for (const p of ps) for (const st of p.strokes) if (st.g && !String(st.g).startsWith("dm")) st.L = "equip"; return ps; };
-for (const p of pages) for (const st of p.strokes) if (st.g && !String(st.g).startsWith("dm")) st.L = "equip";
+deserialize = function (d) { const ps = _deserialize11(d); for (const p of ps) for (const st of p.strokes) if (st.g && !/^(dm|wd)/.test(String(st.g))) st.L = "equip"; return ps; };
+for (const p of pages) for (const st of p.strokes) if (st.g && !/^(dm|wd)/.test(String(st.g))) st.L = "equip";
 if (window.showLayers) showLayers(); redraw();
