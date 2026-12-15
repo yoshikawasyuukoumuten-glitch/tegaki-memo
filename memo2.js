@@ -61,7 +61,7 @@ function serialize() {
     pages: pages.map(p => ({
       paper: p.paper, scale: p.scale || null,
       layers: LAYERS.map(L => ({id: L.id, name: L.name, color: L.color, show: showL[L.id],
-        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; return o; })}))
+        strokes: p.strokes.filter(st => (st.L || "hand") === L.id).map(st => { const a = []; for (const q of st.pts) a.push(r2(q[0]), r2(q[1]), r2(q[2])); const o = {b: st.base, pr: st.pr ? 1 : 0, p: a}; if (st.c) o.c = st.c; if (st.hl) o.h = 1; if (st.ph) o.ph = st.ph; if (st.g) o.g = st.g; return o; })}))
     }))
   };
 }
@@ -73,7 +73,7 @@ function deserialize(d) {
     for (const L of pg.layers || []) for (const j of L.strokes || []) {
       const pts = []; for (let i = 0; i + 2 < j.p.length; i += 3) pts.push([j.p[i], j.p[i + 1], j.p[i + 2]]);
       if (!pts.length) continue;
-      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; calcBB(st); p.strokes.push(st);
+      const st = {id: nextId++, ord: nextId, L: L.id || "hand", base: j.b, pr: !!j.pr, pts}; if (j.c) st.c = j.c; if (j.h) st.hl = true; if (j.ph) st.ph = j.ph; if (j.g) st.g = j.g; calcBB(st); p.strokes.push(st);
     }
     p.strokes.sort((a, b) => a.ord - b.ord);
     return p;
