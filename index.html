@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="手書きメモ">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>手書きメモ（試し版）</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfcfcf;
+    font-family:-apple-system,"Hiragino Maru Gothic ProN","HG丸ｺﾞｼｯｸM-PRO",sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #bar{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:6px;
+    padding:6px 8px;padding-top:calc(6px + env(safe-area-inset-top));background:#f4f4f4;
+    border-bottom:1px solid #bbb;flex-wrap:wrap}
+  .grp{display:flex;gap:4px;padding-right:8px;margin-right:2px;border-right:1px solid #ccc}
+  .grp:last-child{border-right:none}
+  button{touch-action:manipulation;min-width:52px;height:48px;padding:0 10px;border:1px solid #aaa;
+    border-radius:10px;background:#fff;font-size:15px;color:#222;font-family:inherit;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+  button .ic{font-size:19px}
+  button.on{background:#333;color:#fff;border-color:#333}
+  button:disabled{opacity:.35}
+  #info{margin-left:auto;font-size:13px;color:#555;text-align:right;line-height:1.35;min-width:110px}
+  canvas{position:fixed;left:0;top:0;touch-action:none}
+  #live{pointer-events:none}
+  #paperBox{display:none;position:fixed;z-index:6;right:8px;background:#fff;border:1px solid #999;border-radius:12px;
+    padding:10px 12px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  #paperBox.open{display:block}
+  #paperBox .row{display:flex;align-items:center;gap:6px;margin:6px 0}
+  #paperBox .row span{width:56px;font-size:15px}
+  #paperBox .note{font-size:12px;color:#666;margin-top:4px}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="grp">
+    <button id="bPen" class="on"><span class="ic">✎</span>ペン</button>
+    <button id="bErLine"><span class="ic">⌫</span>線ごと消す</button>
+    <button id="bErPart"><span class="ic">◌</span>こすって消す</button>
+  </div>
+  <div class="grp">
+    <button id="bS1">細</button><button id="bS2" class="on">中</button><button id="bS3">太</button>
+    <button id="bPr" class="on">筆圧<br>あり</button>
+  </div>
+  <div class="grp">
+    <button id="bUndo"><span class="ic">↶</span>戻す</button>
+    <button id="bRedo"><span class="ic">↷</span>やり直す</button>
+  </div>
+  <div class="grp">
+    <button id="bPaper">紙<br>A4縦 白紙</button>
+    <button id="bFit">全体<br>表示</button>
+    <button id="bClear">白紙に<br>する</button>
+  </div>
+  <div id="info"><span id="ver">版 12/15-2</span><br><span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+</div>
+<div id="paperBox">
+  <div class="row"><span>大きさ</span><button data-k="size" data-v="A4">A4</button><button data-k="size" data-v="A3">A3</button></div>
+  <div class="row"><span>向き</span><button data-k="dir" data-v="縦">縦</button><button data-k="dir" data-v="横">横</button></div>
+  <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
+  <div class="note">書いた線は そのまま残ります</div>
+</div>
+<canvas id="cv"></canvas>
+<canvas id="live"></canvas>
+<script>
+"use strict";
+// ===== 紙（A4 縦、単位はポイント＝PDF と同じ）=====
+const MM = 72 / 25.4;
+const PAPERS = {A4: [210, 297], A3: [297, 420]};
+let paper = {size: "A4", dir: "縦", grid: false};
+try { Object.assign(paper, JSON.parse(localStorage.getItem("tegaki-paper") || "{}")); } catch (e) {}
+let PAGE_W = 595, PAGE_H = 842;
+function applyPaper() {
+  const [a, b] = PAPERS[paper.size];
+  const [w, h] = paper.dir === "縦" ? [a, b] : [b, a];
+  PAGE_W = w * MM; PAGE_H = h * MM;
+  localStorage.setItem("tegaki-paper", JSON.stringify(paper));
+  document.getElementById("bPaper").innerHTML = "紙<br>" + paper.size + paper.dir + (paper.grid ? " 方眼" : " 白紙");
+  document.querySelectorAll("#paperBox button").forEach(b => b.classList.toggle("on",
+    (b.dataset.k === "grid" ? String(paper.grid) : paper[b.dataset.k]) === b.dataset.v));
+}
+// 方眼：5mm ごとに うすい線、10mm ごとに 少しこい線
+function drawGrid(c, x0, y0, x1, y1) {
+  const st = 5 * MM;
+  const i0 = Math.max(0, Math.floor(x0 / st)), i1 = Math.min(Math.floor(PAGE_W / st), Math.ceil(x1 / st));
+  const j0 = Math.max(0, Math.floor(y0 / st)), j1 = Math.min(Math.floor(PAGE_H / st), Math.ceil(y1 / st));
+  for (const major of [false, true]) {
+    c.beginPath();
+    for (let i = i0; i <= i1; i++) if ((i % 2 === 0) === major) { c.moveTo(i * st, 0); c.lineTo(i * st, PAGE_H); }
+    for (let j = j0; j <= j1; j++) if ((j % 2 === 0) === major) { c.moveTo(0, j * st); c.lineTo(PAGE_W, j * st); }
+    c.strokeStyle = major ? "#c4c4c4" : "#e2e2e2";
+    c.lineWidth = Math.max(major ? 0.35 : 0.25, (major ? 1 : 0.7) / view.s);
+    c.stroke();
+  }
+}
+const INK = "#111";
+const PEN_BASE = [0.8, 1.4, 2.4];       // 細・中・太（ポイント）
+const ERASER_PX = [8, 14, 26];          // 消しゴムの大きさ（画面の点）
+
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d", {desynchronized: true});
+const lv = document.getElementById("live"), lctx = lv.getContext("2d");
+const bar = document.getElementById("bar");
+let dpr = 1, W = 0, H = 0, TOP = 0;
+
+// ===== 状態 =====
+let strokes = [];          // {id, ord, base, pr, pts:[[x,y,p]...], bb:[x0,y0,x1,y1]}
+let undoStack = [], redoStack = [];
+let tool = "pen";          // pen / erLine / erPart
+let sizeIdx = 1, usePressure = true;
+let view = {s: 1, x: 0, y: 0};
+let nextId = 1;
+
+// ===== 画面の大きさ =====
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  TOP = bar.getBoundingClientRect().height;
+  W = window.innerWidth; H = window.innerHeight - TOP;
+  for (const c of [cv, lv]) {
+    c.style.top = TOP + "px"; c.style.width = W + "px"; c.style.height = H + "px";
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+  }
+  redraw();
+}
+function fit() {
+  const m = 16;
+  const s = Math.min((W - 2 * m) / PAGE_W, (H - 2 * m) / PAGE_H);
+  view.s = s; view.x = (W - PAGE_W * s) / 2; view.y = Math.max(m, (H - PAGE_H * s) / 2);
+  redraw();
+}
+function toPage(cx, cy) { return [(cx - view.x) / view.s, (cy - TOP - view.y) / view.s]; }
+
+// ===== 線の太さ =====
+function widthOf(st, p) {
+  if (!st.pr) return st.base;
+  const q = Math.min(1, Math.max(0, p) * 1.6);
+  return st.base * (0.45 + 1.1 * q);
+}
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+// k 番目の点が来たときに描く一切れ（全部描き直すときも同じ順で描く）
+function drawPiece(c, st, k) {
+  const P = st.pts;
+  c.beginPath();
+  if (k === 1) {
+    const m = mid(P[0], P[1]);
+    c.moveTo(P[0][0], P[0][1]); c.lineTo(m[0], m[1]);
+    c.lineWidth = widthOf(st, P[0][2]);
+  } else {
+    const a = mid(P[k - 2], P[k - 1]), b = mid(P[k - 1], P[k]);
+    c.moveTo(a[0], a[1]); c.quadraticCurveTo(P[k - 1][0], P[k - 1][1], b[0], b[1]);
+    c.lineWidth = widthOf(st, P[k - 1][2]);
+  }
+  c.stroke();
+}
+function drawTail(c, st) {
+  const P = st.pts, n = P.length;
+  if (n === 1) {
+    c.beginPath(); c.arc(P[0][0], P[0][1], widthOf(st, P[0][2]) / 2, 0, Math.PI * 2); c.fill(); return;
+  }
+  const a = mid(P[n - 2], P[n - 1]);
+  c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(P[n - 1][0], P[n - 1][1]);
+  c.lineWidth = widthOf(st, P[n - 1][2]); c.stroke();
+}
+function drawStroke(c, st) {
+  for (let k = 1; k < st.pts.length; k++) drawPiece(c, st, k);
+  drawTail(c, st);
+}
+function inkStyle(c) { c.strokeStyle = INK; c.fillStyle = INK; c.lineCap = "round"; c.lineJoin = "round"; }
+function pageTransform(c) { c.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); }
+
+function redraw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#cfcfcf"; ctx.fillRect(0, 0, cv.width, cv.height);
+  pageTransform(ctx);
+  ctx.shadowColor = "rgba(0,0,0,.25)"; ctx.shadowBlur = 8 * dpr; ctx.shadowOffsetY = 2 * dpr;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip();
+  const [vx0, vy0] = [-view.x / view.s, -view.y / view.s];
+  const [vx1, vy1] = [(W - view.x) / view.s, (H - view.y) / view.s];
+  if (paper.grid) drawGrid(ctx, vx0, vy0, vx1, vy1);
+  inkStyle(ctx);
+  for (const st of strokes) {
+    const b = st.bb, pad = st.base * 2;
+    if (b[2] + pad < vx0 || b[0] - pad > vx1 || b[3] + pad < vy0 || b[1] - pad > vy1) continue;
+    drawStroke(ctx, st);
+  }
+  ctx.restore();
+  if (cur) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx);
+    for (let k = 1; k < cur.pts.length; k++) drawPiece(ctx, cur, k); ctx.restore(); }
+  document.getElementById("zoom").textContent = Math.round(view.s / baseScale() * 100) + "%";
+  updateButtons();
+}
+function baseScale() { return Math.min((W - 32) / PAGE_W, (H - 32) / PAGE_H); }
+function clearLive() { lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, lv.width, lv.height); }
+function calcBB(st) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of st.pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+  st.bb = [x0, y0, x1, y1];
+}
+
+// ===== ペンで書く =====
+let cur = null, penId = null, smP = 0.3;
+function penDown(e) {
+  penId = e.pointerId;
+  if (tool !== "pen") { eraseStart(e); return; }
+  smP = e.pointerType === "pen" ? (e.pressure || 0.3) : 0.5;
+  const [x, y] = toPage(e.clientX, e.clientY);
+  cur = {id: nextId++, ord: nextId, base: PEN_BASE[sizeIdx], pr: usePressure && e.pointerType === "pen", pts: [[x, y, smP]]};
+}
+function penMove(e) {
+  if (tool !== "pen") { eraseMove(e); return; }
+  if (!cur) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx);
+  for (const ev of (evs.length ? evs : [e])) {
+    const [x, y] = toPage(ev.clientX, ev.clientY);
+    const last = cur.pts[cur.pts.length - 1];
+    if (Math.hypot(x - last[0], y - last[1]) < 0.35 / view.s) continue;
+    if (ev.pointerType === "pen") { smP = smP * 0.6 + (ev.pressure || smP) * 0.4; showPressure(ev.pressure); }
+    cur.pts.push([x, y, smP]);
+    drawPiece(ctx, cur, cur.pts.length - 1);
+  }
+  ctx.restore();
+  // 先読み（ペン先の遅れを少なく見せる）
+  clearLive();
+  const pr = e.getPredictedEvents ? e.getPredictedEvents() : [];
+  if (pr.length) {
+    pageTransform(lctx); inkStyle(lctx);
+    const last = cur.pts[cur.pts.length - 1];
+    lctx.beginPath(); lctx.moveTo(last[0], last[1]);
+    for (const ev of pr) { const [x, y] = toPage(ev.clientX, ev.clientY); lctx.lineTo(x, y); }
+    lctx.lineWidth = widthOf(cur, smP); lctx.stroke();
+  }
+}
+function penUp(e) {
+  if (tool !== "pen") { eraseEnd(e); penId = null; return; }
+  clearLive();
+  if (cur) {
+    pageTransform(ctx); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PAGE_W, PAGE_H); ctx.clip(); inkStyle(ctx);
+    drawTail(ctx, cur); ctx.restore();
+    calcBB(cur); strokes.push(cur);
+    pushAction({t: "add", s: cur});
+    cur = null;
+  }
+  penId = null;
+}
+
+// ===== 消しゴム =====
+let erBefore = null, erLast = null;
+function eraseStart(e) {
+  erBefore = new Set(strokes);
+  erLast = toPage(e.clientX, e.clientY);
+  eraseAt(erLast, erLast);
+  showEraser(e);
+}
+function eraseMove(e) {
+  if (!erBefore) return;
+  const p = toPage(e.clientX, e.clientY);
+  eraseAt(erLast, p); erLast = p;
+  showEraser(e);
+}
+function eraseEnd() {
+  clearLive();
+  if (!erBefore) return;
+  const now = new Set(strokes);
+  const rem = [...erBefore].filter(s => !now.has(s));
+  const add = strokes.filter(s => !erBefore.has(s));
+  if (rem.length || add.length) pushAction({t: "erase", rem, add});
+  erBefore = null; updateButtons();
+}
+function showEraser(e) {
+  clearLive();
+  lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lctx.beginPath(); lctx.arc(e.clientX, e.clientY - TOP, ERASER_PX[sizeIdx], 0, Math.PI * 2);
+  lctx.lineWidth = 1.5; lctx.strokeStyle = "#e33"; lctx.stroke();
+}
+function distSeg(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  let t = L ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+// 消しゴムが a→b と動いた道すじで消す
+function eraseAt(a, b) {
+  const r = ERASER_PX[sizeIdx] / view.s;
+  const bx0 = Math.min(a[0], b[0]) - r, bx1 = Math.max(a[0], b[0]) + r;
+  const by0 = Math.min(a[1], b[1]) - r, by1 = Math.max(a[1], b[1]) + r;
+  let changed = false;
+  const out = [];
+  for (const st of strokes) {
+    const bb = st.bb, w = st.base * 1.5;
+    if (bb[2] + w < bx0 || bb[0] - w > bx1 || bb[3] + w < by0 || bb[1] - w > by1) { out.push(st); continue; }
+    const hit = q => distSeg(q, a, b) <= r + widthOf(st, q[2]) / 2;
+    if (tool === "erLine") {
+      let touched = false;
+      const P = st.pts;
+      for (let i = 0; i < P.length && !touched; i++) {
+        if (hit(P[i])) touched = true;
+        else if (i > 0) { // 線の間を細かく見る
+          const n = Math.ceil(Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / (r / 2));
+          for (let j = 1; j < n && !touched; j++) {
+            const t = j / n; if (hit([P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t, P[i][2]])) touched = true;
+          }
+        }
+      }
+      if (touched) changed = true; else out.push(st);
+    } else {
+      // こすって消す：点を細かくしてから、当たった点を抜いて線を分ける
+      const P = densify(st.pts, r / 2);
+      const pieces = []; let run = [];
+      let any = false;
+      for (const q of P) {
+        if (hit(q)) { any = true; if (run.length) { pieces.push(run); run = []; } }
+        else run.push(q);
+      }
+      if (run.length) pieces.push(run);
+      if (!any) { out.push(st); continue; }
+      changed = true;
+      let k = 0;
+      for (const pts of pieces) {
+        if (pts.length < 2) continue;
+        const ns = {id: nextId++, ord: st.ord + (++k) * 1e-6, base: st.base, pr: st.pr, pts};
+        calcBB(ns); out.push(ns);
+      }
+    }
+  }
+  if (changed) { strokes = out; redraw(); }
+}
+function densify(P, step) {
+  const R = [P[0]];
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1], b = P[i];
+    const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step);
+    for (let j = 1; j < n; j++) { const t = j / n; R.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); }
+    R.push(b);
+  }
+  return R;
+}
+
+// ===== 元に戻す・やり直す =====
+function pushAction(a) { undoStack.push(a); redoStack = []; updateButtons(); }
+function sortStrokes() { strokes.sort((p, q) => p.ord - q.ord); }
+function applyAction(a, back) {
+  const rem = back ? (a.t === "add" ? [a.s] : a.add || []) : (a.t === "add" ? [] : a.rem);
+  const add = back ? (a.t === "add" ? [] : a.rem) : (a.t === "add" ? [a.s] : a.add || []);
+  const rs = new Set(rem);
+  strokes = strokes.filter(s => !rs.has(s)).concat(add);
+  sortStrokes(); redraw();
+}
+function undo() { if (!undoStack.length || cur) return; const a = undoStack.pop(); applyAction(a, true); redoStack.push(a); updateButtons(); }
+function redo() { if (!redoStack.length || cur) return; const a = redoStack.pop(); applyAction(a, false); undoStack.push(a); updateButtons(); }
+function updateButtons() {
+  document.getElementById("bUndo").disabled = !undoStack.length;
+  document.getElementById("bRedo").disabled = !redoStack.length;
+}
+
+// ===== 指（動かす・広げる）=====
+const touches = new Map();   // pointerId -> {x,y,sx,sy}
+const ignored = new Set();   // 手のひら・ペン中の指
+let gesture = null;          // {cx,cy,dist,view, t0, max, moved}
+function startGesture() {
+  const pts = [...touches.values()];
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length, cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+  const dist = pts.length >= 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+  const keep = gesture ? {t0: gesture.t0, max: gesture.max, moved: gesture.moved} : {t0: performance.now(), max: 0, moved: false};
+  gesture = Object.assign(keep, {cx, cy, dist, v: {...view}});
+  gesture.max = Math.max(gesture.max, pts.length);
+}
+function moveGesture() {
+  const pts = [...touches.values()];
+  if (!pts.length) return;
+  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length, cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+  for (const p of pts) if (Math.hypot(p.x - p.sx, p.y - p.sy) > 10) gesture.moved = true;
+  let s = gesture.v.s;
+  if (pts.length >= 2 && gesture.dist > 0) {
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    s = clampScale(gesture.v.s * d / gesture.dist);
+  }
+  const gx = gesture.cx, gy = gesture.cy - TOP;
+  view.s = s;
+  view.x = cx - (gx - gesture.v.x) * s / gesture.v.s;
+  view.y = (cy - TOP) - (gy - gesture.v.y) * s / gesture.v.s;
+  redraw();
+}
+function clampScale(s) { const b = baseScale(); return Math.max(b * 0.5, Math.min(b * 12, s)); }
+
+// ===== 入口 =====
+function isPalm(e) { return e.pointerType === "touch" && (e.width > 80 || e.height > 80); }
+cv.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  if (e.pointerType === "touch") {
+    if (penId !== null || isPalm(e)) { ignored.add(e.pointerId); return; }
+    touches.set(e.pointerId, {x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY});
+    startGesture(); return;
+  }
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (penId !== null) return;
+  // ペンが来たら、指で動かしている途中でも止める（手のひら対策）
+  for (const id of touches.keys()) ignored.add(id);
+  touches.clear(); gesture = null;
+  cv.setPointerCapture(e.pointerId);
+  if (e.pointerType === "pen") showPressure(e.pressure);
+  penDown(e);
+}, {passive: false});
+cv.addEventListener("pointermove", e => {
+  e.preventDefault();
+  if (e.pointerType === "touch") {
+    if (ignored.has(e.pointerId) || !touches.has(e.pointerId)) return;
+    const t = touches.get(e.pointerId); t.x = e.clientX; t.y = e.clientY;
+    moveGesture(); return;
+  }
+  if (e.pointerId === penId) penMove(e);
+}, {passive: false});
+function endPointer(e) {
+  if (e.pointerType === "touch") {
+    if (ignored.delete(e.pointerId)) return;
+    if (!touches.has(e.pointerId)) return;
+    touches.delete(e.pointerId);
+    if (touches.size === 0) {
+      // 2本指でトンと叩く＝戻す、3本指＝やり直す
+      if (gesture && !gesture.moved && performance.now() - gesture.t0 < 350) {
+        if (gesture.max === 2) undo(); else if (gesture.max === 3) redo();
+      }
+      gesture = null;
+    } else startGesture();
+    return;
+  }
+  if (e.pointerId === penId) penUp(e);
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (e.ctrlKey) {
+    const s = clampScale(view.s * Math.exp(-e.deltaY * 0.01));
+    const mx = e.clientX, my = e.clientY - TOP;
+    view.x = mx - (mx - view.x) * s / view.s; view.y = my - (my - view.y) * s / view.s; view.s = s;
+  } else { view.x -= e.deltaX; view.y -= e.deltaY; }
+  redraw();
+}, {passive: false});
+// Safari の拡大・長押しの虫めがねを止める
+document.addEventListener("touchmove", e => e.preventDefault(), {passive: false});
+document.addEventListener("gesturestart", e => e.preventDefault());
+document.addEventListener("dblclick", e => e.preventDefault());
+
+function showPressure(p) { document.getElementById("pres").textContent = "筆圧 " + (p || 0).toFixed(2); }
+
+// ===== ボタン =====
+const $ = id => document.getElementById(id);
+function setTool(t) {
+  tool = t;
+  $("bPen").classList.toggle("on", t === "pen");
+  $("bErLine").classList.toggle("on", t === "erLine");
+  $("bErPart").classList.toggle("on", t === "erPart");
+}
+function setSize(i) { sizeIdx = i; ["bS1", "bS2", "bS3"].forEach((id, k) => $(id).classList.toggle("on", k === i)); }
+$("bPen").onclick = () => setTool("pen");
+$("bErLine").onclick = () => setTool("erLine");
+$("bErPart").onclick = () => setTool("erPart");
+$("bS1").onclick = () => setSize(0); $("bS2").onclick = () => setSize(1); $("bS3").onclick = () => setSize(2);
+$("bPr").onclick = () => { usePressure = !usePressure; $("bPr").classList.toggle("on", usePressure); $("bPr").innerHTML = "筆圧<br>" + (usePressure ? "あり" : "なし"); };
+$("bUndo").onclick = undo; $("bRedo").onclick = redo;
+$("bFit").onclick = fit;
+$("bPaper").onclick = () => {
+  const box = $("paperBox"); box.style.top = (TOP + 6) + "px"; box.classList.toggle("open");
+};
+document.querySelectorAll("#paperBox button").forEach(b => b.onclick = () => {
+  const k = b.dataset.k; paper[k] = k === "grid" ? b.dataset.v === "true" : b.dataset.v;
+  applyPaper(); fit();
+});
+cv.addEventListener("pointerdown", () => $("paperBox").classList.remove("open"));
+$("bClear").onclick = () => {
+  if (!strokes.length) return;
+  if (!confirm("書いたものを全部消して白紙にしますか？（「戻す」で戻せます）")) return;
+  pushAction({t: "erase", rem: strokes.slice(), add: []}); strokes = []; redraw();
+};
+window.addEventListener("resize", () => { resize(); });
+applyPaper(); resize(); fit();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "手書きメモ",
+  "short_name": "手書きメモ",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#cfcfcf",
+  "theme_color": "#f4f4f4",
+  "icons": [{"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}]
+}
