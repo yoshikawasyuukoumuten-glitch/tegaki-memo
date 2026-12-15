@@ -308,9 +308,10 @@ function pageOps(pg, hasImg, phs) {
   o.push("1 J 1 j");
   if (pg.paper.grid && !pg.paper.bg) {
     const st = gridStep(pg.paper);
+    const gr = gridRatio(pg.paper);
     for (const major of [false, true]) {
+      if (!major && st < 2.5) continue;          // 細い線が紙の上で 1mm より混むときは、こい線だけ
       o.push(major ? "0.77 G 0.35 w" : "0.89 G 0.25 w");
-      const gr = gridRatio(pg.paper);
       for (let i = 0; i * st <= w + 0.01; i++) if ((i % gr === 0) === major) o.push(`${X(i * st)} 0 m ${X(i * st)} ${pn(h)} l S`);
       for (let j = 0; j * st <= h + 0.01; j++) if ((j % gr === 0) === major) o.push(`0 ${Y(j * st)} m ${pn(w)} ${Y(j * st)} l S`);
     }

@@ -13,7 +13,7 @@ function paperLabel() {
   $("bPaper").innerHTML = "紙<br>" + paper.size + paper.dir + (paper.sc ? " 1/" + paper.sc : "") + (paper.grid ? (paper.sc ? " " + (paper.mod || 910) : " 方眼") : " 白紙");
   $("bGridOn").innerHTML = paper.sc ? "方眼<br>" + (paper.mod || 910) / gridRatio(paper) : "方眼<br>5mm";
   $("scSel").value = String(paper.sc || 0);
-  document.querySelectorAll("#paperBox [data-mod]").forEach(b => { b.classList.toggle("on", Number(b.dataset.mod) === (paper.mod || 910)); b.disabled = !paper.sc; });
+  $("modSel").value = String(paper.mod || 910); $("modSel").disabled = !paper.sc;
 }
 const _applyPaper12 = applyPaper;
 applyPaper = function () {
@@ -35,21 +35,25 @@ function setPaperScale(sc) {
   paper.sc = sc || undefined; if (!sc) { delete paper.sc; delete pages[pi].scale; delete pages[pi].scaleBy; }
   if (sc) paper.grid = true;
   // ます：小さい縮尺（1/10 より細かい）は 100（細10）、大きい縮尺は 910 に。前に選んだ方があればそれ
-  if (sc && (!paper.mod || (sc <= 10) !== (paper.mod === 100))) paper.mod = sc <= 10 ? 100 : (paper.lastMod || 910);
+  if (sc && (!paper.mod || (sc <= 10) !== (paper.mod <= 100))) paper.mod = sc <= 10 ? (paper.lastSmall || 100) : (paper.lastMod || 910);
   applyPaper(); redraw(); markDirty();
   if (window.showMeasBox && tool === "measure") showMeasBox();
   toast(sc ? `縮尺 1/${sc}：方眼の細い線が ${paper.mod / gridRatio(paper)}mm、こい線が ${paper.mod}mm ごとです（実際の寸法）` : "縮尺なしの紙にしました");
 }
 $("scSel").onchange = () => setPaperScale(Number($("scSel").value));
-document.querySelectorAll("#paperBox [data-mod]").forEach(b => b.onclick = () => {
+$("modSel").onchange = () => {
   if (!paper.sc) return;
-  paper.mod = Number(b.dataset.mod); if (paper.mod !== 100) paper.lastMod = paper.mod; applyPaper(); redraw(); markDirty();
-});
+  paper.mod = Number($("modSel").value);
+  if (paper.mod > 100) paper.lastMod = paper.mod; else paper.lastSmall = paper.mod;
+  applyPaper(); redraw(); markDirty();
+  toast(`方眼の細い線が ${paper.mod / gridRatio(paper)}mm、こい線が ${paper.mod}mm ごとです（実際の寸法）`);
+};
 
 // ===== 直線・測る：方眼の交点に吸いつく（「交点 合わせる」のとき）=====
 function gridNode(p) {
   if (!paper.sc || !paper.grid || paper.bg) return null;
-  const st = gridStep(paper);
+  let st = gridStep(paper);
+  if (st * view.s < 4) st *= gridRatio(paper);     // 細い線が見えていないときは、こい線の交点に
   return [Math.max(0, Math.min(PAGE_W, Math.round(p[0] / st) * st)), Math.max(0, Math.min(PAGE_H, Math.round(p[1] / st) * st))];
 }
 const _snapHit12 = snapHit;
