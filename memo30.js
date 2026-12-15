@@ -8,8 +8,9 @@ const SASH_T = {
   窓: ["引違い", "FIX", "上げ下げ", "縦すべり出し", "横すべり出し"],
   扉: ["片開き", "両開き", "片引き戸", "引違い戸", "引込み戸", "折れ戸"],
   開口: ["開口"],
+  木製建具: ["片開き", "両開き", "片引き戸", "引違い戸", "引込み戸", "折れ戸", "枠だけ"],   // 12/16 木枠の決まり（甲賀邸の形）
 };
-const SASH_W = {窓: [640, 780, 1235, 1640, 1690], 扉: [650, 735, 778, 900, 1620], 開口: [600, 910, 1820]};
+const SASH_W = {窓: [640, 780, 1235, 1640, 1690], 扉: [650, 735, 778, 900, 1620], 開口: [600, 910, 1820], 木製建具: [650, 700, 780, 1235, 1690]};
 const SASH_TH = [105, 120, 150, 180];
 let sh = {cat: "窓", type: "引違い", w: 1640, t: 120, line: "c", hinge: 0, cut: true};
 try { Object.assign(sh, JSON.parse(localStorage.getItem("tegaki-sash") || "{}")); } catch (e) {}
@@ -23,7 +24,7 @@ function sashLines(o) {
   const PL = (pts, wd = 0.5, d) => out.push({pts, w: wd, d});
   const arc = (h, other, n0, vs, r) => { const sg = Math.sign(other - h) || 1, a = []; for (let i = 0; i <= 18; i++) { const th = Math.PI / 2 * i / 18; a.push([h + sg * r * Math.cos(th), n0 + vs * r * Math.sin(th)]); } PL(a, 0.4); };
   const panel = (a, b, n1, n2, d) => PL([[a, n1], [b, n1], [b, n2], [a, n2], [a, n1]], 0.6, d);
-  L([s0, 0], [s0, -t]); L([s1, 0], [s1, -t]);                 // 両はし
+  if (o.cat !== "木製建具") { L([s0, 0], [s0, -t]); L([s1, 0], [s1, -t]); }   // 両はし
   if (o.cat === "窓") {
     L([s0, 0], [s1, 0], 0.4); L([s0, -t], [s1, -t], 0.4);
     if (o.type === "引違い") { L([s0, -t * 0.42], [mid + 30, -t * 0.42], 0.9); L([mid - 30, -t * 0.58], [s1, -t * 0.58], 0.9); }
@@ -41,6 +42,48 @@ function sashLines(o) {
       L([a0, y], [a1, y], 0.5); L([a1, y], [a1 - dir * 50, y + 35], 0.5); L([a1, y], [a1 - dir * 50, y - 35], 0.5);
     } else if (o.type === "引違い戸") { panel(s0, mid + 25, -t * 0.5 + 2, -t * 0.5 + 22); panel(mid - 25, s1, -t * 0.5 - 22, -t * 0.5 - 2); }
     else if (o.type === "折れ戸") { const k = Math.min(w * 0.2, 180); PL([[s0, 0], [s0 + w / 4, k], [mid, 0], [mid + w / 4, k], [s1, 0]], 0.9); }
+  } else if (o.cat === "木製建具") {
+    // 木枠の決まり（261203_木枠の決まり_決定版.md、甲賀邸）：枠 見付24・見込み 壁＋20（チリ10）、戸 35、軌跡は点線。W は開口（枠の外から外）
+    const F = 24, C = 10, D = 35, nA = C, nB = -t - C, L0 = s0 + F, L1 = s1 - F, lw = L1 - L0;
+    const frame = (a, b) => PL([[a, nA], [b, nA], [b, nB], [a, nB], [a, nA]], 0.6);
+    const leaf = (pts) => PL(pts.concat([pts[0]]), 0.7);
+    const darc = (cx, cy, r, a0, a1) => { const a = []; for (let i = 0; i <= 18; i++) { const th = a0 + (a1 - a0) * i / 18; a.push([cx + r * Math.cos(th), cy + r * Math.sin(th)]); } PL(a, 0.35, "dot"); };
+    if (o.type === "片引き戸") {
+      // 戸は部屋の側の壁の面にそって走る：すき間 15、戸 35。戸が当たる縦枠は見込みが深い
+      const dir = o.hinge ? 1 : -1, n1 = C + 5, n2 = n1 + D, hit = dir > 0 ? s0 : s1;
+      frame(s0, s0 + F); frame(s1 - F, s1);
+      PL(dir > 0 ? [[s0, nA], [s0, n2 + 15], [s0 + F, n2 + 15], [s0 + F, nA]] : [[s1, nA], [s1, n2 + 15], [s1 - F, n2 + 15], [s1 - F, nA]], 0.6);
+      leaf([[L0 - 10, n1], [L1 + 10, n1], [L1 + 10, n2], [L0 - 10, n2]]);
+      PL([[L0 - 10 + dir * lw, n1], [L1 + 10 + dir * lw, n1], [L1 + 10 + dir * lw, n2], [L0 - 10 + dir * lw, n2], [L0 - 10 + dir * lw, n1]], 0.4, "dot");
+      const y = n2 + 90, a0 = mid - dir * lw * 0.2, a1 = mid + dir * lw * 0.2;
+      L([a0, y], [a1, y], 0.5); L([a1, y], [a1 - dir * 50, y + 35], 0.5); L([a1, y], [a1 - dir * 50, y - 35], 0.5);
+      return out;
+    }
+    frame(s0, s0 + F); frame(s1 - F, s1);
+    L([s0, 0], [s0, -t], 0.5); L([s1, 0], [s1, -t], 0.5);
+    if (o.type === "片開き") {
+      const r = o.hinge, h = r ? L1 : L0, sg = r ? -1 : 1;           // 吊元
+      leaf([[h, 0], [h + sg * D, 0], [h + sg * D, lw], [h, lw]]);
+      darc(h, 0, lw, Math.PI / 2, r ? Math.PI : 0);
+    } else if (o.type === "両開き") {
+      const hw = lw / 2;
+      leaf([[L0, 0], [L0 + D, 0], [L0 + D, hw], [L0, hw]]); darc(L0, 0, hw, Math.PI / 2, 0);
+      leaf([[L1, 0], [L1 - D, 0], [L1 - D, hw], [L1, hw]]); darc(L1, 0, hw, Math.PI / 2, Math.PI);
+    } else if (o.type === "引違い戸") {
+      const c = -t / 2;
+      leaf([[L0, c + 2], [mid + 20, c + 2], [mid + 20, c + 2 + D], [L0, c + 2 + D]]);
+      leaf([[mid - 20, c - 2], [L1, c - 2], [L1, c - 2 - D], [mid - 20, c - 2 - D]]);
+    } else if (o.type === "引込み戸") {
+      const dir = o.hinge ? 1 : -1, c = -t / 2;
+      leaf([[L0 - 10, c - D / 2], [L1 + 10, c - D / 2], [L1 + 10, c + D / 2], [L0 - 10, c + D / 2]]);
+      PL([[L0 - 10 + dir * lw, c - D / 2], [L1 + 10 + dir * lw, c - D / 2], [L1 + 10 + dir * lw, c + D / 2], [L0 - 10 + dir * lw, c + D / 2], [L0 - 10 + dir * lw, c - D / 2]], 0.4, "dot");
+      const y = 110, a0 = mid - dir * lw * 0.2, a1 = mid + dir * lw * 0.2;
+      L([a0, y], [a1, y], 0.5); L([a1, y], [a1 - dir * 50, y + 35], 0.5); L([a1, y], [a1 - dir * 50, y - 35], 0.5);
+    } else if (o.type === "折れ戸") {
+      const k = Math.min(lw * 0.22, 200), q = lw / 4;
+      PL([[L0, 0], [L0 + q * 0.5, k], [L0 + q, 0]], 0.7); PL([[L1, 0], [L1 - q * 0.5, k], [L1 - q, 0]], 0.7);
+    }
+    return out;
   } else L([s0, -t / 2], [s1, -t / 2], 0.4, "dot");
   return out;
 }
@@ -78,7 +121,7 @@ function shStrokes(c, preview) {
   const gid = "wd" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   return sashLines(o).map(l => {
     const st = toStroke(l.pts.map(q => at(fix(q))), l.w);
-    st.L = "hand"; st.g = gid; if (l.d) st.d = l.d; if (preview) st.c = "rgba(30,136,255,.85)";
+    st.L = "note"; st.g = gid;          // 建具の層（12/16） if (l.d) st.d = l.d; if (preview) st.c = "rgba(30,136,255,.85)";
     return st;
   });
 }
@@ -142,7 +185,7 @@ penUp = function (e) {
   const rs = new Set(cut.rem);
   strokes = strokes.filter(x => !rs.has(x)).concat(cut.add, add); sortStrokes();
   pushAction({t: "keep", rem: cut.rem, add: cut.add.concat(add)});
-  showL.hand = true; redraw();
+  showL.note = true; redraw();
   toast(`${sh.type === "開口" ? "開口" : sh.type} W${sh.w} を入れました。向きがちがうときは「戻す」で消して、部屋の側に指を少しずらして入れなおしてください`, 4000);
 };
 const _drawMeas30 = drawMeas;
@@ -152,7 +195,7 @@ drawMeas = function (c) {
   for (const st of shStrokes(shCur, true)) { inkStyle(c, st.c); drawStroke(c, st); }
   const k = pageScale(); if (!k) return;
   const s0 = shCur.s * k - sh.w / 2, s1 = shCur.len * k - (shCur.s * k + sh.w / 2);
-  const label = `W${sh.w}　寄り ${fmt(s0)} ／ ${fmt(s1)}`;
+  const label = `W${sh.w}${sh.cat === "木製建具" ? "（内法 " + fmt(sh.w - 48) + "）" : ""}　寄り ${fmt(s0)} ／ ${fmt(s1)}`;
   const s = view.s, p = [shCur.a[0] + shCur.u[0] * shCur.s, shCur.a[1] + shCur.u[1] * shCur.s];
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const mx = p[0] * s + view.x, my = p[1] * s + view.y - 40;
@@ -165,22 +208,24 @@ window.drawMeas = drawMeas;
 
 // ----- ボタンと設定の行 -----
 function shIcon(cat, type) {
-  const g = sashLines({cat, type, w: 60, t: 16, hinge: 0, s: 30});
+  const g = cat === "木製建具" ? sashLines({cat, type, w: 700, t: 130, hinge: 0, s: 350}).map(l => ({pts: l.pts.map(q => [q[0] / 11.7, q[1] / 11.7])})) : sashLines({cat, type, w: 60, t: 16, hinge: 0, s: 30});
   let d = "";
   for (const l of g) d += "M" + l.pts.map(q => q[0].toFixed(1) + " " + (-q[1] + 20).toFixed(1)).join("L");
   return `<svg viewBox="-12 -50 84 80" width="34" height="22" style="display:block;margin:0 auto"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>`;
 }
 const bSash = document.createElement("button");
-bSash.id = "bSash"; bSash.innerHTML = `<span class="ic">🪟</span>サッシ`;
+bSash.id = "bSash"; bSash.innerHTML = `<span class="ic">🚪</span>建具`;
 $("bEquip").after(bSash);
 bSash.onclick = () => setTool("sash");
 const shBox = document.createElement("div"); shBox.id = "sashBox"; shBox.className = "optrow";
 $("equipBox").after(shBox);
 function showSashBox() {
-  let h = Object.keys(SASH_T).map(c => `<button data-sc="${c}" class="${c === sh.cat ? "on" : ""}">${c}</button>`).join("");
+  const wood = sh.cat === "木製建具";
+  let h = `<button data-grp="sash" class="${wood ? "" : "on"}" style="font-weight:bold">サッシ</button><button data-grp="wood" class="${wood ? "on" : ""}" style="font-weight:bold">木製<br>建具</button>`;
+  if (!wood) h += `<span class="note" style="margin-left:4px">│</span>` + ["窓", "扉", "開口"].map(c => `<button data-sc="${c}" class="${c === sh.cat ? "on" : ""}">${c === "扉" ? "ドア" : c}</button>`).join("");
   h += `<span class="note" style="margin-left:4px">種類</span>` + SASH_T[sh.cat].map(t => `<button data-st="${t}" class="${t === sh.type ? "on" : ""}" style="min-width:54px;font-size:11px">${shIcon(sh.cat, t)}${t}</button>`).join("");
   if (sh.type === "片開き" || sh.type === "片引き戸" || sh.type === "引込み戸") h += `<button id="shHinge">${sh.type === "片開き" ? "吊元を" : "引く向きを"}<br>反対に</button>`;
-  h += `<span class="note" style="margin-left:4px">W</span>` + SASH_W[sh.cat].map(v => `<button class="sm ${v === sh.w ? "on" : ""}" data-sw="${v}">${v}</button>`).join("");
+  h += `<span class="note" style="margin-left:4px">${wood ? "W（開口）" : "W"}</span>` + SASH_W[sh.cat].map(v => `<button class="sm ${v === sh.w ? "on" : ""}" data-sw="${v}">${v}</button>`).join("");
   const cu = !SASH_W[sh.cat].includes(sh.w);
   h += `<button id="shNum" class="${cu ? "on" : ""}">${cu ? sh.w + "<br>（数字）" : "数字で<br>入れる"}</button>`;
   h += `<span class="note" style="margin-left:4px">壁厚</span>` + SASH_TH.map(v => `<button class="sm ${v === sh.t ? "on" : ""}" data-th="${v}">${v}</button>`).join("");
@@ -188,8 +233,14 @@ function showSashBox() {
   h += `<button id="shCut" class="${sh.cut ? "on" : ""}">${sh.cut ? "壁の線を<br>切る" : "壁の線を<br>切らない"}</button>`;
   h += `<button id="shSnap" class="${snapX ? "on" : ""}">${snapX ? "方眼に<br>合わせる" : "方眼に<br>合わせない"}</button>`;
   shBox.innerHTML = h;
+  shBox.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => {
+    const to = b.dataset.grp === "wood" ? "木製建具" : (sh.lastSash || "窓");
+    if (sh.cat !== "木製建具") sh.lastSash = sh.cat;
+    sh.cat = to; sh.type = SASH_T[to].includes(sh["type_" + to]) ? sh["type_" + to] : SASH_T[to][0];
+    if (!SASH_W[to].includes(sh.w)) sh.w = SASH_W[to][to === "窓" || to === "扉" ? 3 : to === "木製建具" ? 2 : 1];
+    saveSh(); showSashBox(); });
   shBox.querySelectorAll("[data-sc]").forEach(b => b.onclick = () => { sh.cat = b.dataset.sc; sh.type = SASH_T[sh.cat][0]; if (!SASH_W[sh.cat].includes(sh.w)) sh.w = SASH_W[sh.cat][sh.cat === "窓" ? 3 : sh.cat === "扉" ? 3 : 1]; saveSh(); showSashBox(); });
-  shBox.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { sh.type = b.dataset.st; saveSh(); showSashBox(); });
+  shBox.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { sh.type = b.dataset.st; sh["type_" + sh.cat] = sh.type; saveSh(); showSashBox(); });
   shBox.querySelectorAll("[data-sw]").forEach(b => b.onclick = () => { sh.w = Number(b.dataset.sw); saveSh(); showSashBox(); });
   shBox.querySelectorAll("[data-th]").forEach(b => b.onclick = () => { sh.t = Number(b.dataset.th); saveSh(); showSashBox(); });
   shBox.querySelectorAll("[data-sl]").forEach(b => b.onclick = () => { sh.line = b.dataset.sl; saveSh(); showSashBox(); });
@@ -202,6 +253,6 @@ function showSashBox() {
   $("shCut").onclick = () => { sh.cut = !sh.cut; saveSh(); showSashBox(); };
   $("shSnap").onclick = () => { setSnapX(!snapX); showSashBox(); };
 }
-HINTS.sash = "サッシ：種類と W を選んで、壁の線を押す。押したまま壁にそって動かして場所を決め、指を部屋の側へ少しずらすと、そちらが部屋の中。はなすと入ります。";
+HINTS.sash = "建具（サッシ・木製建具）：種類と W を選んで、壁の線を押す。押したまま壁にそって動かして場所を決め、指を部屋の側へ少しずらすと、そちらが部屋の中。はなすと入ります。";
 { const _so = showOpts; showOpts = function () { _so(); shBox.classList.toggle("open", tool === "sash"); if (tool === "sash") showSashBox(); }; }
-{ const _st = setTool; setTool = function (t) { if (t !== "sash") shCur = null; _st(t); bSash.classList.toggle("on", t === "sash"); if (t === "sash" && activeL !== "hand") { activeL = "hand"; showL.hand = true; if (window.showLayers) showLayers(); } }; }
+{ const _st = setTool; setTool = function (t) { if (t !== "sash") shCur = null; _st(t); bSash.classList.toggle("on", t === "sash"); if (t === "sash" && activeL !== "note") { activeL = "note"; showL.note = true; if (window.showLayers) showLayers(); } }; }

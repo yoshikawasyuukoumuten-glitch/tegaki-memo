@@ -28,7 +28,7 @@ function showColorBox() {
   else h += PEN_COLORS.map(p => `<button class="sm ${p.c === penColor ? "on" : ""}" data-c="${p.c || ""}">${p.c ? `<span class="dot" style="background:${p.c}"></span>` : ""}${p.n}</button>`).join("");
   h += `<div class="note" style="flex-basis:100%">${hl
     ? "蛍光ペン：すけて、下の字や図面が見えます。太さは 細・中・太 で選びます。"
-    : "「層の色」は、今の層の色（手書き＝黒・寸法＝青・指示＝赤）で書きます。ほかの色を選んでも、書いた線は今の層に入ります。"}</div>`;
+    : "「層の色」は、今の層の色（手書き＝黒・寸法＝青・建具＝茶）で書きます。ほかの色を選んでも、書いた線は今の層に入ります。"}</div>`;
   $("colorBox").innerHTML = h;
   $("colorBox").querySelectorAll("[data-c]").forEach(b => b.onclick = () => {
     if (hl) hlColor = b.dataset.c; else penColor = b.dataset.c || null;
