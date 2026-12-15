@@ -118,7 +118,7 @@
     <div class="row"><span>紙</span><button data-k="grid" data-v="false">白紙</button><button data-k="grid" data-v="true">方眼<br>5mm</button></div>
     <div class="note">書いた線は そのまま残ります</div>
   </div>
-    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-15</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
+    <div id="info"><span id="title">（まだ保存していません）</span><button id="bNew" style="display:none;height:30px;background:#ffe9a8">新しい版に入れ替える</button><br><span id="ver">版 12/15-16</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></div>
 </div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
@@ -573,7 +573,7 @@ function showSize() {
   const names = er ? ["消し<br>小", "消し<br>中", "消し<br>大"] : ["細", "中", "太"];
   ["bS1", "bS2", "bS3"].forEach((id, k) => { $(id).innerHTML = names[k]; $(id).classList.toggle("on", k === idx); });
 }
-function setSize(i) { if (tool === "pen") penIdx = i; else erIdx = i; showSize(); }
+function setSize(i) { if (tool === "erLine" || tool === "erPart") erIdx = i; else penIdx = i; showSize(); }
 $("bPen").onclick = () => setTool("pen");
 $("bErLine").onclick = () => setTool("erLine");
 $("bErPart").onclick = () => setTool("erPart");
@@ -624,7 +624,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-15";
+const VER = "12/15-16";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -639,9 +639,9 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-15"></script>
-<script src="memo3.js?v=12-15-15"></script>
-<script src="memo4.js?v=12-15-15"></script>
-<script src="memo5.js?v=12-15-15"></script>
+<script src="memo2.js?v=12-15-16"></script>
+<script src="memo3.js?v=12-15-16"></script>
+<script src="memo4.js?v=12-15-16"></script>
+<script src="memo5.js?v=12-15-16"></script>
 </body>
 </html>
