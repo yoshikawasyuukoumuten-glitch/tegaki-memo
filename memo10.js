@@ -61,7 +61,7 @@ async function addPhoto(file) {
   calcBB(st); strokes.push(st); pushAction({t: "add", s: st});
   // すぐ動かせるように「選ぶ」にして、貼った写真を選んでおく
   setTool("select"); sel = [st]; showSelBox(); redraw();
-  toast("写真を貼りました。中を押して動かせます。大きさは上の「小さく・大きく」で変えられます", 6000);
+  toast("写真を貼りました。中を押して動かせます。右下の青い丸を引っぱると大きさが変わります", 6000);
 }
 
 $("bPhoto").onclick = () => { closeDrops(); $("fPhoto").value = ""; $("fPhoto").click(); };
@@ -70,31 +70,84 @@ $("fPhoto").addEventListener("change", async () => {
   try { await addPhoto(f); } catch (e) { toast(e.message, 8000); }
 });
 
-// ===== 選んだ写真の大きさを変える（左上を動かさない）=====
+// ===== 選んだもの（写真・線）の大きさを変える：左上を動かさずに、縦横を同じ割合で =====
+function scalePts(pts, o, k) { return pts.map(q => [o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k, q[2]]); }
 function scaleSel(k) {
-  changeSel(s => {
-    const n = copyStroke(s);
-    if (s.ph) { const a = s.pts[0], b = s.pts[1]; n.pts = [a.slice(), [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 0]]; calcBB(n); }
-    return n;
-  });
+  const bb = selBB(); if (!bb) return;
+  const o = [bb[0], bb[1]];
+  changeSel(s => { const n = copyStroke(s); n.pts = scalePts(s.pts, o, k); calcBB(n); return n; });
 }
 const _showSelBox10 = showSelBox;
 showSelBox = function () {
   _showSelBox10();
-  const ps = liveSel().filter(s => s.ph);
-  if (!ps.length) return;
-  const box = $("selBox"), onlyPh = ps.length === sel.length;
+  const n = liveSel().length;
+  if (!n) return;
+  const ps = sel.filter(s => s.ph), box = $("selBox"), onlyPh = ps.length === n;
   const first = box.querySelector(".note");
-  if (first && onlyPh) first.textContent = "選んでいる写真：" + ps.length + "枚";
+  if (first && ps.length) first.textContent = onlyPh ? "選んでいる写真：" + n + "枚" : "選んでいるもの：" + n + "（写真 " + ps.length + "枚）";
   const span = document.createElement("span");
   span.style.cssText = "display:flex;gap:5px;align-items:center";
-  span.innerHTML = `<span class="note">写真の大きさ</span><button id="pSm">小さく</button><button id="pLg">大きく</button>`;
+  span.innerHTML = `<span class="note">大きさ</span><button id="pSm">小さく</button><button id="pLg">大きく</button>`;
   box.insertBefore(span, first ? first.nextSibling : box.firstChild);
-  if (onlyPh) box.querySelectorAll("[data-w],[data-c]").forEach(b => b.style.display = "none");
-  box.querySelectorAll(".note").forEach(n => { if (onlyPh && /^(太さ|色|蛍光)$/.test(n.textContent)) n.style.display = "none"; });
+  if (onlyPh) {
+    box.querySelectorAll("[data-w],[data-c]").forEach(b => b.style.display = "none");
+    box.querySelectorAll(".note").forEach(t => { if (/^(太さ|色|蛍光)$/.test(t.textContent)) t.style.display = "none"; });
+  }
+  const hint = [...box.querySelectorAll(".note")].pop();
+  if (hint && hint.style.flexBasis) hint.textContent = "選んだ所の中を押して動かすと、動かせます。右下の青い丸を引っぱると、大きさを変えられます（写真・線どちらも）。";
   $("pSm").onclick = () => scaleSel(0.8);
   $("pLg").onclick = () => scaleSel(1.25);
 };
+
+// 右下の青い丸（引っぱると大きさが変わる）
+let sizing = null;
+function sizeHandle() {
+  const bb = selBB(); if (!bb) return null;
+  const m = 8 / view.s;
+  return {o: [bb[0], bb[1]], h: [bb[2] + m, bb[3] + m]};
+}
+const _selDown10 = selDown, _selMove10 = selMove, _selUp10 = selUp;
+selDown = function (e) {
+  const H = liveSel().length ? sizeHandle() : null;
+  if (H) {
+    const p = toPage(e.clientX, e.clientY);
+    if (Math.hypot(p[0] - H.h[0], p[1] - H.h[1]) * view.s < 26) {
+      const d0 = Math.hypot(H.h[0] - H.o[0], H.h[1] - H.o[1]);
+      if (d0 > 1e-6) { sizing = {o: H.o, h: H.h, d0, orig: sel.map(s => s.pts.map(q => q.slice())), k: 1}; return; }
+    }
+  }
+  _selDown10(e);
+};
+selMove = function (e) {
+  if (!sizing) return _selMove10(e);
+  const p = toPage(e.clientX, e.clientY), o = sizing.o;
+  // 左上→青い丸の向きに、ペンがどれだけ進んだかの割合
+  const hx = sizing.h[0] - o[0], hy = sizing.h[1] - o[1];
+  const k = Math.max(0.05, ((p[0] - o[0]) * hx + (p[1] - o[1]) * hy) / (sizing.d0 * sizing.d0));
+  sizing.k = k;
+  sel.forEach((s, i) => { s.pts = scalePts(sizing.orig[i], o, k); calcBB(s); });
+  redraw();
+};
+selUp = function (e) {
+  if (!sizing) return _selUp10(e);
+  const sz = sizing; sizing = null;
+  sel.forEach((s, i) => { s.pts = sz.orig[i]; calcBB(s); });       // 元は元の大きさに戻して、写しと入れかえる（戻すがくずれない）
+  if (Math.abs(sz.k - 1) < 0.01) { redraw(); return; }
+  changeSel(s => { const n = copyStroke(s); n.pts = scalePts(s.pts, sz.o, sz.k); calcBB(n); return n; });
+};
+const _drawMeas10 = drawMeas;
+drawMeas = function (c) {
+  _drawMeas10(c);
+  if (tool !== "select" || !liveSel().length) return;
+  const H = sizeHandle(); if (!H) return;
+  const s = view.s;
+  c.save(); c.setLineDash([]);
+  c.beginPath(); c.arc(H.h[0], H.h[1], 11 / s, 0, Math.PI * 2); c.fillStyle = "#1e88ff"; c.fill();
+  c.lineWidth = 2.5 / s; c.strokeStyle = "#fff"; c.stroke();
+  c.beginPath(); c.moveTo(H.h[0] - 4 / s, H.h[1] - 4 / s); c.lineTo(H.h[0] + 4 / s, H.h[1] + 4 / s); c.stroke();
+  c.restore();
+};
+window.drawMeas = drawMeas;
 
 // ===== 保存のとき、写真もドライブに入れる（1回だけ）=====
 const _uploadSources10 = uploadSources;
