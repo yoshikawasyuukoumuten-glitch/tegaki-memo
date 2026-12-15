@@ -57,9 +57,10 @@ async function addPhoto(file) {
   let w = Math.min(PAGE_W * 0.5, (vx1 - vx0) * 0.7), h = w * r.h / r.w;
   if (h > (vy1 - vy0) * 0.7) { h = (vy1 - vy0) * 0.7; w = h * r.w / r.h; }
   const cx = (vx0 + vx1) / 2, cy = (vy0 + vy1) / 2;
-  const st = {id: nextId++, ord: nextId, L: activeL, base: 0.5, pr: false, ph: id, pts: [[cx - w / 2, cy - h / 2, 0], [cx + w / 2, cy + h / 2, 0]]};
+  const st = {id: nextId++, ord: nextId, L: "photo", base: 0.5, pr: false, ph: id, pts: [[cx - w / 2, cy - h / 2, 0], [cx + w / 2, cy + h / 2, 0]]};
   calcBB(st); strokes.push(st); pushAction({t: "add", s: st});
   // すぐ動かせるように「選ぶ」にして、貼った写真を選んでおく
+  showL.photo = true; if (window.showLayers) showLayers();
   setTool("select"); sel = [st]; showSelBox(); redraw();
   toast("写真を貼りました。中を押して動かせます。右下の青い丸を引っぱると大きさが変わります", 6000);
 }
@@ -167,3 +168,24 @@ uploadSources = async function () {
     sc.driveId = r.id; sc.driveName = nm;
   }
 };
+
+// ===== 写真は「写真」の層に入れる（前の版で別の層に入った写真も、写真の層へ）=====
+function photoToLayer(ps) { for (const p of ps) for (const st of p.strokes) if (st.ph) st.L = "photo"; return ps; }
+const _deserialize10 = deserialize;
+deserialize = function (d) { return photoToLayer(_deserialize10(d)); };
+photoToLayer(pages);
+// 選んだものの「層を移す」では、写真は写真の層のまま
+setSelLayer = function (L) {
+  changeSel(s => s.ph ? copyStroke(s) : copyStroke(s, {L}));
+  if (!showL[L]) { showL[L] = true; if (window.showLayers) showLayers(); redraw(); }
+};
+const _showSelBox10b = showSelBox;
+showSelBox = function () {
+  _showSelBox10b();
+  const n = liveSel().length;
+  if (n && sel.every(s => s.ph)) {      // 写真だけのときは「層を移す」を出さない
+    $("selBox").querySelectorAll("[data-l]").forEach(b => b.style.display = "none");
+    $("selBox").querySelectorAll(".note").forEach(t => { if (t.textContent === "層を移す") t.style.display = "none"; });
+  }
+};
+showLayers(); redraw();

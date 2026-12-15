@@ -25,6 +25,7 @@
   #lyChips button{height:44px;font-size:13px;min-width:0;padding:0 8px;flex-direction:row;gap:2px}
   #lyChips button.lyc.on{background:#333;color:#fff}
   #lyChips button.lyc.hid{opacity:.45;text-decoration:line-through}
+  #lyChips button.phc{flex-direction:column;font-size:11px;gap:0;border-style:dashed}
   #lyChips #bLayer{font-size:11px;flex-direction:column}
   #opts{position:fixed;left:0;right:0;z-index:7;display:flex;align-items:center;gap:10px;height:50px;padding:0 8px 0 76px;
     background:#fafafa;border-bottom:1px solid #ccc;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
@@ -152,7 +153,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-27</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/15-28</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -201,9 +202,9 @@ function drawGrid(c, x0, y0, x1, y1) {
 }
 const INK = "#111";
 // 層：図面（いちばん下・書けない）／手書き 黒／寸法 青／指示 赤
-const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}];
+const LAYERS = [{id: "hand", name: "手書き", color: "#111111"}, {id: "dim", name: "寸法", color: "#1e5bd8"}, {id: "note", name: "指示", color: "#e02020"}, {id: "photo", name: "写真", color: "#888888", photoOnly: true}];   // 写真の層には写真だけが入る（ペンでは書かない）
 let activeL = "hand";
-const showL = {bg: true, hand: true, dim: true, note: true};
+const showL = {bg: true, hand: true, dim: true, note: true, photo: true};
 const colorOf = id => (LAYERS.find(l => l.id === id) || LAYERS[0]).color;
 const PEN_BASE = [0.8, 1.4, 2.4];
 const HL_BASE = [6, 10, 16];             // 蛍光ペンの 細・中・太（ポイント）
@@ -700,7 +701,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/15-27";
+const VER = "12/15-28";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -715,14 +716,14 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-15-27"></script>
-<script src="memo3.js?v=12-15-27"></script>
-<script src="memo4.js?v=12-15-27"></script>
-<script src="memo5.js?v=12-15-27"></script>
-<script src="memo6.js?v=12-15-27"></script>
-<script src="memo7.js?v=12-15-27"></script>
-<script src="memo8.js?v=12-15-27"></script>
-<script src="memo9.js?v=12-15-27"></script>
-<script src="memo10.js?v=12-15-27"></script>
+<script src="memo2.js?v=12-15-28"></script>
+<script src="memo3.js?v=12-15-28"></script>
+<script src="memo4.js?v=12-15-28"></script>
+<script src="memo5.js?v=12-15-28"></script>
+<script src="memo6.js?v=12-15-28"></script>
+<script src="memo7.js?v=12-15-28"></script>
+<script src="memo8.js?v=12-15-28"></script>
+<script src="memo9.js?v=12-15-28"></script>
+<script src="memo10.js?v=12-15-28"></script>
 </body>
 </html>

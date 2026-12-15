@@ -103,7 +103,7 @@ function showSelBox() {
     const anyHl = sel.some(s => s.hl), anyPen = sel.some(s => !s.hl);
     if (anyPen) h += `<span class="note">色</span>` + PEN_COLORS.map(p => `<button class="sm" data-c="${p.c || ""}">${p.c ? `<span class="dot" style="background:${p.c}"></span>` : ""}${p.n}</button>`).join("");
     if (anyHl) h += `<span class="note">蛍光</span>` + HL_COLORS.map(p => `<button class="sm" data-c="${p.c}"><span class="dot" style="background:${p.c}"></span>${p.n}</button>`).join("");
-    h += `<span class="note">層を移す</span>` + LAYERS.map(L => `<button class="sm" data-l="${L.id}">${L.name}</button>`).join("");
+    h += `<span class="note">層を移す</span>` + LAYERS.filter(L => !L.photoOnly).map(L => `<button class="sm" data-l="${L.id}">${L.name}</button>`).join("");
     h += `<button id="sDel">消す</button><button id="sNone">選ぶのを<br>やめる</button>`;
     h += `<div class="note" style="flex-basis:100%">選んだ所の中をペンで押して動かすと、線を動かせます。「層の色」にすると、その層の色（黒・青・赤）に戻ります。「層を移す」で、別の層に入れられます。</div>`;
   }

@@ -52,7 +52,11 @@ showOpts(); resize(); fit();
 
 // ===== 層を上の段に並べる（押すと、その層で書く）=====
 function showLyChips() {
-  $("lyBtns").innerHTML = LAYERS.map(L => `<button class="lyc ${L.id === activeL ? "on" : ""} ${showL[L.id] ? "" : "hid"}" data-ly="${L.id}"><span class="dot" style="background:${L.color}"></span>${L.name}</button>`).join("");
+  $("lyBtns").innerHTML = LAYERS.filter(L => !L.photoOnly).map(L => `<button class="lyc ${L.id === activeL ? "on" : ""} ${showL[L.id] ? "" : "hid"}" data-ly="${L.id}"><span class="dot" style="background:${L.color}"></span>${L.name}</button>`).join("");
+  // 写真の層：書く所ではないので、押すと見せる・隠すが切りかわる
+  if (sources && Object.values(sources).some(v => v.kind === "photo") || pages.some(p => p.strokes.some(st => st.ph)))
+    $("lyBtns").innerHTML += `<button class="lyc phc ${showL.photo ? "" : "hid"}" id="lyPhoto">📷 写真<br>${showL.photo ? "見せる" : "隠す"}</button>`;
+  if ($("lyPhoto")) $("lyPhoto").onclick = () => { showL.photo = !showL.photo; showLayers(); redraw(); localSave(); };
   $("lyBtns").querySelectorAll("[data-ly]").forEach(b => b.onclick = () => {
     activeL = b.dataset.ly; showL[activeL] = true;
     if (tool === "select" || tool === "measure") setTool("pen");

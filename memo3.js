@@ -179,6 +179,7 @@ function showLayers() {
   $("lyName").innerHTML = `<span class="dot" style="background:${act.color}"></span>${act.name}`;
   let h = `<div class="ly"><button class="eye ${showL.bg ? "" : "off"}" data-eye="bg">図面<br>${showL.bg ? "見せる" : "隠す"}</button></div>`;
   for (const L of LAYERS) {
+    if (L.photoOnly) { h += `<div class="ly"><button class="eye ${showL[L.id] ? "" : "off"}" data-eye="${L.id}">${L.name}<br>${showL[L.id] ? "見せる" : "隠す"}</button></div>`; continue; }
     h += `<div class="ly"><button class="sel ${L.id === activeL ? "on" : ""}" data-sel="${L.id}"><span><span class="dot" style="background:${L.color}"></span>${L.name}</span>${L.id === activeL ? "書いている" : "ここに書く"}</button>` +
       `<button class="eye ${showL[L.id] ? "" : "off"}" data-eye="${L.id}">${showL[L.id] ? "見せる" : "隠す"}</button></div>`;
   }
@@ -190,7 +191,7 @@ function showLayers() {
     const id = b.dataset.eye;
     showL[id] = !showL[id];
     if (id === activeL && !showL[id]) {     // 書いている層を隠したら、書く層を見えている別の層に変える
-      const next = LAYERS.find(L => L.id !== id && showL[L.id]) || LAYERS.find(L => L.id !== id);
+      const next = LAYERS.find(L => L.id !== id && !L.photoOnly && showL[L.id]) || LAYERS.find(L => L.id !== id && !L.photoOnly);
       activeL = next.id; showL[activeL] = true;
       toast(LAYERS.find(L => L.id === id).name + "を隠しました。これからは「" + next.name + "」の層に書きます", 5000);
     }
