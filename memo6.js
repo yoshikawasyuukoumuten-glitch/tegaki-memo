@@ -60,7 +60,16 @@ function selUp(e) {
   const vis = strokes.filter(s => showL[s.L || "hand"]);
   if (len * view.s < 8) {                  // トンと押した → いちばん近い線を1本
     const R = 14 / view.s; let best = null, bd = R;
-    for (const s of vis) for (const q of s.pts) { const d = Math.hypot(q[0] - P[0][0], q[1] - P[0][1]) - s.base / 2; if (d < bd) { bd = d; best = s; } }
+    for (const s of vis) {                // 線の上ならどこでも（点と点の間も）。12/15-57
+      const Q = s.pts;
+      if (Q.length === 1) { const d = Math.hypot(Q[0][0] - P[0][0], Q[0][1] - P[0][1]) - s.base / 2; if (d < bd) { bd = d; best = s; } continue; }
+      for (let i = 1; i < Q.length; i++) {
+        const a = Q[i - 1], b = Q[i], dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((P[0][0] - a[0]) * dx + (P[0][1] - a[1]) * dy) / L)) : 0;
+        const d = Math.hypot(P[0][0] - a[0] - t * dx, P[0][1] - a[1] - t * dy) - s.base / 2;
+        if (d < bd) { bd = d; best = s; }
+      }
+    }
     if (!best) for (const s of vis) if ((s.ph || s.fl) && P[0][0] >= s.bb[0] && P[0][0] <= s.bb[2] && P[0][1] >= s.bb[1] && P[0][1] <= s.bb[3]) best = s;   // 写真は中を押す
     sel = best ? [best] : [];
   } else {
