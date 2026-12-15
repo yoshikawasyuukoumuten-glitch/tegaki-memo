@@ -99,9 +99,20 @@ function cross(g, h) {
   if (t < -eg || t > 1 + eg || u < -eh || u > 1 + eh) return null;
   return [g[0] + t * r[0], g[1] + t * r[1]];
 }
+const SNAP_PX = 30;                            // 吸いつく広さ（画面のピクセル）
+// 自分で引いた直線・四角・測った点の角（手書きの線は入れない）
+function ownPts() {
+  const out = [];
+  for (const st of strokes) if (!st.pr && st.pts.length <= 12) for (const q of st.pts) out.push([q[0], q[1]]);
+  if (poly && poly.pi === pi) for (const q of poly.pts) out.push(q);
+  return out;
+}
 function findSnap(p) {
-  const S = segsHere(); if (!S) return null;
-  const R = 16 / view.s;                       // 画面で 16 ピクセルの中
+  const R = SNAP_PX / view.s;
+  let best = null, bd = R;
+  const tryPt = q => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q; } };
+  for (const q of ownPts()) tryPt(q);
+  const S = paper.bg ? segsHere() : null; if (!S) return best;
   const ids = new Set();
   for (let x = Math.floor((p[0] - R) / CELL); x <= Math.floor((p[0] + R) / CELL); x++)
     for (let y = Math.floor((p[1] - R) / CELL); y <= Math.floor((p[1] + R) / CELL); y++) {
@@ -109,8 +120,6 @@ function findSnap(p) {
     }
   const near = [];
   for (const i of ids) { const g = S.segs[i]; if (distSeg(p, g) <= R) near.push(g); if (near.length > 80) break; }
-  let best = null, bd = R;
-  const tryPt = q => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = q; } };
   for (const g of near) { tryPt([g[0], g[1]]); tryPt([g[2], g[3]]); }
   for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) { const q = cross(near[i], near[j]); if (q) tryPt(q); }
   return best;
@@ -118,29 +127,65 @@ function findSnap(p) {
 // 吸いつく所があれば、その点を返す（印も出す）
 function snapHit(p) {
   snapMark = null;
-  if (!snapX || !paper.bg) return null;
+  if (!snapX) return null;
   const q = findSnap(p);
   if (q) snapMark = {p: q, pi};
   return q;
 }
 
+// ===== 縦・横の位置をそろえる（前に押した点・引いた線の角と同じ縦・横の線の上に）=====
+let guide = null;       // そろえた相手の点（画面に点線を出す）
+function alignPt(p, a) {
+  guide = null;
+  if (!snapX) return p;
+  const R = SNAP_PX * 0.6 / view.s, refs = ownPts();
+  if (a) refs.push(a);
+  const horiz = a && Math.abs(p[1] - a[1]) < 1e-6, vert = a && Math.abs(p[0] - a[0]) < 1e-6;
+  let q = p.slice(), gx = null, gy = null, bx = R, by = R;
+  for (const r of refs) {
+    if (!vert && Math.abs(r[0] - p[0]) < bx && Math.abs(r[1] - p[1]) > 1e-6) { bx = Math.abs(r[0] - p[0]); gx = r; }
+    if (!horiz && Math.abs(r[1] - p[1]) < by && Math.abs(r[0] - p[0]) > 1e-6) { by = Math.abs(r[1] - p[1]); gy = r; }
+  }
+  if (horiz && gx) q[0] = gx[0];
+  else if (vert && gy) q[1] = gy[1];
+  else if (!horiz && !vert && (!a || mSnap === false)) { if (gx) q[0] = gx[0]; if (gy) q[1] = gy[1]; }
+  else { gx = horiz ? gx : null; gy = vert ? gy : null; }
+  if (gx || gy) guide = {p: q, g: [gx, gy].filter(Boolean), pi};
+  return q;
+}
+function placePt(raw, a) {       // 吸いつく点 → 無ければ角度 → 縦横をそろえる
+  const h = snapHit(raw); if (h) { guide = null; return h; }
+  return alignPt(a ? snapPt(a, raw) : raw, a);
+}
+
 // ===== 直線の道具 =====
 let lineCur = null;     // {a, b, pi}
-function lineDown(e) { const raw = toPage(e.clientX, e.clientY); const a = snapHit(raw) || raw; lineCur = {a, b: a, pi}; redraw(); }
-function lineMove(e) { if (!lineCur) return; const raw = toPage(e.clientX, e.clientY); lineCur.b = snapHit(raw) || snapPt(lineCur.a, raw); redraw(); }
+function lineDown(e) { const raw = toPage(e.clientX, e.clientY); const a = placePt(raw, null); guide = null; lineCur = {a, b: a, pi}; redraw(); }
+let lineShape = localStorage.getItem("tegaki-shape") === "rect" ? "rect" : "line";
+function lineMove(e) {
+  if (!lineCur) return; const raw = toPage(e.clientX, e.clientY);
+  lineCur.b = lineShape === "rect" ? (snapHit(raw) || alignPt(raw, null)) : placePt(raw, lineCur.a);
+  redraw();
+}
+function rectPts(a, b) { return [a, [b[0], a[1]], b, [a[0], b[1]], a]; }
 function lineUp() {
-  const c = lineCur; lineCur = null; snapMark = null;
+  const c = lineCur; lineCur = null; snapMark = null; guide = null;
   if (!c) return;
   if (Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]) * view.s < 4) { redraw(); return; }
-  const st = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: false, pts: [[c.a[0], c.a[1], 0.5], [c.b[0], c.b[1], 0.5]]};
+  const P = lineShape === "rect" ? rectPts(c.a, c.b) : [c.a, c.b], pts = [];
+  P.forEach((q, i) => { pts.push([q[0], q[1], 0.5]); if (i > 0 && i < P.length - 1) pts.push([q[0], q[1], 0.5]); });   // 角をとがらせる
+  const st = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: false, pts};
   calcBB(st); strokes.push(st); pushAction({t: "add", s: st});
   redraw();
 }
 function showLineBox() {
-  let h = `<button id="lSnap" class="${mSnap ? "on" : ""}">${mSnap ? "角度<br>合わせる" : "角度<br>自在"}</button>`;
+  let h = `<button id="lLine" class="${lineShape === "line" ? "on" : ""}">直線</button><button id="lRect" class="${lineShape === "rect" ? "on" : ""}">四角</button>`;
+  h += `<button id="lSnap" class="${mSnap ? "on" : ""}">${mSnap ? "角度<br>合わせる" : "角度<br>自在"}</button>`;
   h += `<button id="lSnapX" class="${snapX ? "on" : ""}">${snapX ? "交点<br>合わせる" : "交点<br>合わせない"}</button>`;
-  h += `<div class="note" style="flex-basis:100%">直線：ペンで引くと、まっすぐな線になります（今の層の色・太さ）。角度は 0・30・45・60・90度にそろいます。図面の交点や線の端に近づけると、そこに吸いつきます（緑の丸）。</div>`;
+  h += `<div class="note" style="flex-basis:100%">${lineShape === "rect" ? "四角：角から、ななめ向かいの角まで引くと、四角になります。" : "直線：ペンで引くと、まっすぐな線になります。"}（今の層の色・太さ）角度は 0・30・45・60・90度にそろいます。図面の交点や線の端に近づけると、そこに吸いつきます（緑の丸）。</div>`;
   $("lineBox").innerHTML = h;
+  $("lLine").onclick = () => { lineShape = "line"; localStorage.setItem("tegaki-shape", "line"); showLineBox(); };
+  $("lRect").onclick = () => { lineShape = "rect"; localStorage.setItem("tegaki-shape", "rect"); showLineBox(); };
   $("lSnap").onclick = () => { mSnap = !mSnap; localStorage.setItem("tegaki-snap", mSnap ? "1" : "0"); showLineBox(); };
   $("lSnapX").onclick = () => { setSnapX(!snapX); showLineBox(); };
 }
@@ -156,7 +201,13 @@ drawMeas = function (c) {
   _drawMeas(c);
   if (lineCur && lineCur.pi === pi) {
     c.save(); inkStyle(c, colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
-    c.beginPath(); c.moveTo(lineCur.a[0], lineCur.a[1]); c.lineTo(lineCur.b[0], lineCur.b[1]); c.stroke(); c.restore();
+    const P = lineShape === "rect" ? rectPts(lineCur.a, lineCur.b) : [lineCur.a, lineCur.b];
+    c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) c.lineTo(q[0], q[1]); c.stroke(); c.restore();
+  }
+  if (guide && guide.pi === pi && (lineCur || meas || poly)) {
+    const s = view.s; c.save(); c.strokeStyle = "#18a058"; c.lineWidth = 1 / s; c.setLineDash([4 / s, 4 / s]);
+    for (const g of guide.g) { c.beginPath(); c.moveTo(g[0], g[1]); c.lineTo(guide.p[0], guide.p[1]); c.stroke(); }
+    c.restore();
   }
   if (snapMark && snapMark.pi === pi) {
     const s = view.s, q = snapMark.p;
@@ -167,4 +218,4 @@ drawMeas = function (c) {
 window.drawMeas = drawMeas;
 // 測り終わったら印を消す
 const _measUp = measUp;
-measUp = function (e) { _measUp(e); if (mMode !== "area" || calib) { snapMark = null; redraw(); } };
+measUp = function (e) { _measUp(e); guide = null; if (mMode !== "area" || calib) { snapMark = null; redraw(); } };
