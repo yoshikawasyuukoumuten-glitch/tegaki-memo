@@ -23,6 +23,7 @@ function showMeasBox() {
   let h = ok ? `<div class="note" style="font-size:16px;color:#fff;background:#18a058;padding:6px 10px;border-radius:8px">✔ 縮尺完了　${scaleText().replace("このページの縮尺：", "")}</div>`
              : `<div class="note" style="font-size:15px;color:#b00">${scaleText()}</div>`;
   h += `<button id="mSnap" class="${mSnap ? "on" : ""}">${mSnap ? "角度<br>合わせる" : "角度<br>自在"}</button>`;
+  h += `<button id="mSnapX" class="${snapX ? "on" : ""}">${snapX ? "交点<br>合わせる" : "交点<br>合わせない"}</button>`;
   h += `<button id="mLen" class="${mMode === "len" ? "on" : ""}">長さ</button><button id="mArea" class="${mMode === "area" ? "on" : ""}">面積</button>`;
   h += `<button id="mCal" class="${calib ? "on" : ""}">2点で<br>縮尺を合わせる</button>`;
   h += `<span class="note">図面が実際の大きさのとき：</span>`;
@@ -38,6 +39,7 @@ function showMeasBox() {
   $("mCal").onclick = () => { calib = !calib; if (calib) mMode = "len"; showMeasBox(); };
   $("mClr").onclick = () => { meas = null; poly = null; redraw(); };
   $("mKeep").onclick = keepMeas;
+  $("mSnapX").onclick = () => { setSnapX(!snapX); showMeasBox(); };
   $("mSnap").onclick = () => { mSnap = !mSnap; localStorage.setItem("tegaki-snap", mSnap ? "1" : "0"); showMeasBox(); };
   $("mLen").onclick = () => { mMode = "len"; poly = null; showMeasBox(); redraw(); };
   $("mArea").onclick = () => { mMode = "area"; calib = false; meas = null; showMeasBox(); redraw(); };
@@ -56,22 +58,22 @@ $("bMeas").onclick = () => {
 };
 
 function measDown(e) {
-  const p = toPage(e.clientX, e.clientY);
+  const raw = toPage(e.clientX, e.clientY), p = snapHit(raw) || raw;
   if (mMode === "area" && !calib) {
     if (!poly || poly.closed || poly.pi !== pi) poly = {pts: [p], closed: false, pi};
     else {
       const f = poly.pts[0];
-      if (poly.pts.length >= 3 && Math.hypot(p[0] - f[0], p[1] - f[1]) * view.s < 22) {
+      if (poly.pts.length >= 3 && Math.hypot(raw[0] - f[0], raw[1] - f[1]) * view.s < 22) {
         poly.closed = true;
         const k = pageScale();
         toast(k ? "面積 " + areaText() : "このページはまだ縮尺を合わせていません", 6000);
-      } else poly.pts.push(snapPt(poly.pts[poly.pts.length - 1], p));
+      } else poly.pts.push(snapHit(raw) || snapPt(poly.pts[poly.pts.length - 1], raw));
     }
     redraw(); return;
   }
   meas = {a: p, b: p, pi}; redraw();
 }
-function measMove(e) { if (!meas || (mMode === "area" && !calib)) return; meas.b = snapPt(meas.a, toPage(e.clientX, e.clientY)); redraw(); }
+function measMove(e) { if (!meas || (mMode === "area" && !calib)) return; const raw = toPage(e.clientX, e.clientY); meas.b = snapHit(raw) || snapPt(meas.a, raw); redraw(); }
 function polyArea(P) { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; }
 function polyLen(P, closed) { let l = 0; for (let i = 1; i < P.length; i++) l += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (closed && P.length > 2) l += Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]); return l; }
 function areaText() {
