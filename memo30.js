@@ -186,7 +186,7 @@ penUp = function (e) {
   strokes = strokes.filter(x => !rs.has(x)).concat(cut.add, add); sortStrokes();
   pushAction({t: "keep", rem: cut.rem, add: cut.add.concat(add)});
   showL.note = true; redraw();
-  toast(`${sh.type === "開口" ? "開口" : sh.type} W${sh.w} を入れました。向きがちがうときは「戻す」で消して、部屋の側に指を少しずらして入れなおしてください`, 4000);
+  toast(`${sh.type === "開口" ? "開口" : sh.type}${sh.code && sh.cat === "窓" ? " " + sh.code : ""} W${sh.w} を入れました。向きがちがうときは「戻す」で消して、部屋の側に指を少しずらして入れなおしてください`, 4000);
 };
 const _drawMeas30 = drawMeas;
 drawMeas = function (c) {
@@ -195,7 +195,7 @@ drawMeas = function (c) {
   for (const st of shStrokes(shCur, true)) { inkStyle(c, st.c); drawStroke(c, st); }
   const k = pageScale(); if (!k) return;
   const s0 = shCur.s * k - sh.w / 2, s1 = shCur.len * k - (shCur.s * k + sh.w / 2);
-  const label = `W${sh.w}${sh.cat === "木製建具" ? "（内法 " + fmt(sh.w - 48) + "）" : ""}　寄り ${fmt(s0)} ／ ${fmt(s1)}`;
+  const label = `${sh.code && sh.cat === "窓" ? "リクシル " + sh.code + "　" : ""}W${sh.w}${sh.cat === "木製建具" ? "（内法 " + fmt(sh.w - 48) + "）" : ""}　寄り ${fmt(s0)} ／ ${fmt(s1)}`;
   const s = view.s, p = [shCur.a[0] + shCur.u[0] * shCur.s, shCur.a[1] + shCur.u[1] * shCur.s];
   c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const mx = p[0] * s + view.x, my = p[1] * s + view.y - 40;
