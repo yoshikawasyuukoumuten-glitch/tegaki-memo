@@ -6,7 +6,7 @@ function equipLayer() {
   if (tool === "equip") want = eqCat === "木造" ? "hand" : "equip";
   else if (tool === "measure") want = "dim";          // 測る → 寸法の層（12/15-55）
   else if (tool === "fill") want = "fill";            // 塗る → 塗りの層（12/15-56）
-  else if (tool === "pen" || tool === "hl" || tool === "line") want = "hand";   // ペン・蛍光・線・図形 → 手書きの層（12/16-9）
+  else if (tool === "pen" || tool === "hl" || tool === "line") want = activeL === "hand2" ? "hand2" : "hand";   // 手書き2 にいるときは、そのまま（12/16-10）   // ペン・蛍光・線・図形 → 手書きの層（12/16-9）
   else return;
   if (activeL === want) return;
   activeL = want; showL[want] = true;
