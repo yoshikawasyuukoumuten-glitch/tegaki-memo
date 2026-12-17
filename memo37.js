@@ -102,3 +102,6 @@ penUp = function (e) {
   if (tool !== "trim" || trMode !== "len") return;
   const el = $("hintText"); if (el) el.textContent = "のばす：線のはしの近くを押して引っぱると伸び縮みします。線をトンと押すと、長さを数字で入れられます（押した所に近い方のはしが動きます）。";
 }; }
+
+// 12/17-6 線編集は、はじめ「↔ のばす」にしておく（前の版で「伸縮」を覚えていても、1回だけ のばす に切りかえる）
+if (!localStorage.getItem("tegaki-len-default")) { trMode = "len"; localStorage.setItem("tegaki-trmode", "len"); localStorage.setItem("tegaki-len-default", "1"); }
