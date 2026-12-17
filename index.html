@@ -17,12 +17,15 @@
   #bar{position:fixed;left:0;right:0;top:0;z-index:8;display:flex;align-items:center;gap:5px;
     padding:5px 8px;padding-top:calc(5px + env(safe-area-inset-top));background:#f4f4f4;
     border-bottom:1px solid #bbb;flex-wrap:nowrap}
-  #bar>button{height:44px;font-size:13px;min-width:44px;padding:0 8px;flex:0 0 auto}
+  #bar>button{height:44px;font-size:13px;min-width:44px;padding:0 6px;flex:0 0 auto}
   #bar>button .ic{font-size:16px}
-  #lyChips{display:flex;align-items:center;gap:4px;flex:0 0 auto;margin-left:6px;padding:0 6px;border-left:1px solid #ccc;border-right:1px solid #ccc}
+  #lyChips{display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin-left:6px;padding:0 6px;border-left:1px solid #ccc;border-right:1px solid #ccc}
   #lyChips .lyT{font-size:12px;color:#555}
-  #lyBtns{display:flex;gap:4px;align-items:center}
-  #lyChips button{height:44px;font-size:13px;min-width:0;padding:0 8px;flex-direction:row;gap:2px}
+  #lyBtns{display:flex;gap:4px;align-items:center;flex:0 0 auto}
+  #lyChips>*{flex:0 0 auto}   /* 12/17-3 はばが足りないときは、層の列だけ横にずらせる（右のページ・紙・全体はいつも見える） */
+  #lyChips::-webkit-scrollbar{display:none}
+  #lyChips button{height:44px;font-size:13px;min-width:0;padding:0 6px;flex-direction:row;gap:1px}
+  #lyChips .dot{width:10px;height:10px;margin-right:2px}
   #lyChips button.lyc.on{background:#333;color:#fff}
   #lyChips button.lyc.hid{opacity:.45;text-decoration:line-through}
   #lyChips button.phc{flex-direction:column;font-size:11px;gap:0;border-style:dashed}
@@ -99,7 +102,6 @@
 <body>
 <div id="bar">
   <button id="bFile"><span class="ic">☰</span>ファイル ▾</button>
-  <button id="bSave"><span class="ic">⤓</span>上書き保存</button>
   <button id="bPhoto"><span class="ic">📷</span>写真</button>
   <button id="bPrint"><span class="ic">🖨</span>印刷</button>
   <button id="bSend"><span class="ic">✉</span>送る</button>
@@ -112,6 +114,7 @@
   <button id="bFit"><span class="ic">⤢</span>全体</button>
   <button id="bNew" style="display:none">新しい版に<br>入れ替える</button>
 <div id="fileBox" class="drop">
+    <button id="bSave">上書き<br>保存</button>
     <button id="bNewMemo">新しいメモ<br>（タブを足す）</button>
     <button id="bOpen">開く<br>（ドライブ）</button>
     <button id="bSaveAs">別名で<br>保存</button>
@@ -167,7 +170,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/17-2</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/17-3</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -722,7 +725,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/17-2";
+const VER = "12/17-3";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -737,40 +740,40 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-17-2"></script>
-<script src="memo3.js?v=12-17-2"></script>
-<script src="memo4.js?v=12-17-2"></script>
-<script src="memo5.js?v=12-17-2"></script>
-<script src="memo6.js?v=12-17-2"></script>
-<script src="memo7.js?v=12-17-2"></script>
-<script src="memo8.js?v=12-17-2"></script>
-<script src="memo9.js?v=12-17-2"></script>
-<script src="memo10.js?v=12-17-2"></script>
-<script src="memo11.js?v=12-17-2"></script>
-<script src="memo12.js?v=12-17-2"></script>
-<script src="memo13.js?v=12-17-2"></script>
-<script src="memo14.js?v=12-17-2"></script>
-<script src="memo15.js?v=12-17-2"></script>
-<script src="memo16.js?v=12-17-2"></script>
-<script src="memo17.js?v=12-17-2"></script>
-<script src="memo18.js?v=12-17-2"></script>
-<script src="memo19.js?v=12-17-2"></script>
-<script src="memo20.js?v=12-17-2"></script>
-<script src="memo21.js?v=12-17-2"></script>
-<script src="memo22.js?v=12-17-2"></script>
-<script src="memo23.js?v=12-17-2"></script>
-<script src="memo24.js?v=12-17-2"></script>
-<script src="memo25.js?v=12-17-2"></script>
-<script src="memo26.js?v=12-17-2"></script>
-<script src="memo27.js?v=12-17-2"></script>
-<script src="memo28.js?v=12-17-2"></script>
-<script src="memo29.js?v=12-17-2"></script>
-<script src="memo30.js?v=12-17-2"></script>
-<script src="memo31.js?v=12-17-2"></script>
-<script src="memo32.js?v=12-17-2"></script>
-<script src="memo33.js?v=12-17-2"></script>
-<script src="memo34.js?v=12-17-2"></script>
-<script src="memo35.js?v=12-17-2"></script>
-<script src="memo36.js?v=12-17-2"></script>
+<script src="memo2.js?v=12-17-3"></script>
+<script src="memo3.js?v=12-17-3"></script>
+<script src="memo4.js?v=12-17-3"></script>
+<script src="memo5.js?v=12-17-3"></script>
+<script src="memo6.js?v=12-17-3"></script>
+<script src="memo7.js?v=12-17-3"></script>
+<script src="memo8.js?v=12-17-3"></script>
+<script src="memo9.js?v=12-17-3"></script>
+<script src="memo10.js?v=12-17-3"></script>
+<script src="memo11.js?v=12-17-3"></script>
+<script src="memo12.js?v=12-17-3"></script>
+<script src="memo13.js?v=12-17-3"></script>
+<script src="memo14.js?v=12-17-3"></script>
+<script src="memo15.js?v=12-17-3"></script>
+<script src="memo16.js?v=12-17-3"></script>
+<script src="memo17.js?v=12-17-3"></script>
+<script src="memo18.js?v=12-17-3"></script>
+<script src="memo19.js?v=12-17-3"></script>
+<script src="memo20.js?v=12-17-3"></script>
+<script src="memo21.js?v=12-17-3"></script>
+<script src="memo22.js?v=12-17-3"></script>
+<script src="memo23.js?v=12-17-3"></script>
+<script src="memo24.js?v=12-17-3"></script>
+<script src="memo25.js?v=12-17-3"></script>
+<script src="memo26.js?v=12-17-3"></script>
+<script src="memo27.js?v=12-17-3"></script>
+<script src="memo28.js?v=12-17-3"></script>
+<script src="memo29.js?v=12-17-3"></script>
+<script src="memo30.js?v=12-17-3"></script>
+<script src="memo31.js?v=12-17-3"></script>
+<script src="memo32.js?v=12-17-3"></script>
+<script src="memo33.js?v=12-17-3"></script>
+<script src="memo34.js?v=12-17-3"></script>
+<script src="memo35.js?v=12-17-3"></script>
+<script src="memo36.js?v=12-17-3"></script>
 </body>
 </html>

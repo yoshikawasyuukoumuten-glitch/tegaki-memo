@@ -163,3 +163,7 @@ function rotateSel(dir) {        // dir：1＝右回り、-1＝左回り
   b.onclick = () => { woodTate = !woodTate; localStorage.setItem("tegaki-woodtate", woodTate ? "1" : "0"); showEquipBox(); toast(woodTate ? "間柱：縦の壁の向き" : "間柱：横の壁の向き"); };
   last.after(b);
 }; }
+
+// ===== ④ 上の段の整理（12/17-3）=====
+// 上書き保存は「ファイル ▾」の中へ（index.html）。押したら、ファイルの欄を閉じてから保存する。
+$("bSave").addEventListener("click", () => { if (typeof closeDrops === "function") closeDrops(); }, true);
