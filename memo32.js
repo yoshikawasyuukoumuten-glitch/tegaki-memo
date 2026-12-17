@@ -79,8 +79,8 @@ function numPad(title, value, unit = "mm") {
 // ----- 選んだ直線の長さを数字で -----
 { const _s = showSelBox; showSelBox = function () {
   _s();
-  const L = typeof selLine === "function" ? selLine() : null, k = pageScale();
-  if (!L || !k) return;
+  const L = typeof selLine === "function" ? selLine() : null, k = pageScale() || PT_MM;   // 12/17-5 縮尺が無いページは紙の上の mm
+  if (!L) return;
   const b = document.createElement("button");
   const now = Math.hypot(L.b[0] - L.a[0], L.b[1] - L.a[1]) * k;
   b.innerHTML = `長さを<br>数字で（${fmt(now)}）`;
