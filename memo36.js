@@ -166,4 +166,4 @@ function rotateSel(dir) {        // dir：1＝右回り、-1＝左回り
 
 // ===== ④ 上の段の整理（12/17-3）=====
 // 上書き保存は「ファイル ▾」の中へ（index.html）。押したら、ファイルの欄を閉じてから保存する。
-$("bSave").addEventListener("click", () => { if (typeof closeDrops === "function") closeDrops(); }, true);
+["bSave", "bPrint", "bSend"].forEach(id => $(id).addEventListener("click", () => { if (typeof closeDrops === "function") closeDrops(); }, true));   // 12/17-4 印刷・送るもファイルの中へ
