@@ -1,6 +1,6 @@
 "use strict";
 // 手書きメモ 36段目（試し）：12/17 信明さんの希望
-// ① 四角を、横×縦の数字（テンキー）で描く。図形 › 四角 の行の「数字で 横×縦」。押した所が左上の角。
+// ① 四角・三角・丸を数字（テンキー）で描く。図形 › 四角／三角／丸 の行の「数字で」。四角は横×縦（左上の角）、三角は底辺×高さ・直角／二等辺（左下の角）、丸は直径（まん中）。12/17-2 で三角・丸を足した。
 //    「選ぶ」で四角を1つ選んだときも「大きさを数字で」で横×縦を入れ直せる（左上の角はそのまま）。
 // ② 選んだもの（線・図形・記号・柱・寸法など）を 90度 回す（右回り・左回り）。まん中を軸に回す。写真は回さない。
 // ③ 間柱の向きを、置く前に「↻ 90度回す」で決める（今までの 横の壁／縦の壁 と同じもの）。
@@ -10,54 +10,103 @@ function mmToPt36() { const k = pageScale(); return k ? 1 / k : 1 / PT_MM; }
 function unitName36() { return pageScale() ? "本当の寸法" : "紙の上の mm"; }
 const fmt36 = n => Math.round(n).toLocaleString("ja-JP");
 
-// ===== ① 四角を数字で =====
-let rectNum = null;          // {w, h}（mm）。決まっている間は、押した所に その大きさの四角を置く
+// ===== ① 四角・三角・丸を数字で =====
+// 四角：横×縦（押した所が左上の角）。三角：底辺×高さ、形は 直角／二等辺（押した所が左下の角）。丸：直径（押した所がまん中）。
+const shapeNum = {rect: null, tri: null, circle: null};
+let triKind = localStorage.getItem("tegaki-trikind") === "iso" ? "iso" : "right";   // right＝直角 iso＝二等辺
+let numCur = null;           // {a, pi}：置こうとしている所
 async function askRectNum(w0, h0) {
   const w = await numPad(`四角の 横（${unitName36()}）`, w0 ? Math.round(w0) : ""); if (w == null) return null;
   const h = await numPad(`四角の 縦（${unitName36()}）`, h0 ? Math.round(h0) : ""); if (h == null) return null;
   return {w, h};
 }
-const isRectNum = () => tool === "line" && lineShape === "rect" && rectNum;
-function rectNumAt(a) { const u = mmToPt36(); return [a[0] + rectNum.w * u, a[1] + rectNum.h * u]; }
+async function askShapeNum(shape, o) {
+  o = o || {};
+  if (shape === "rect") return askRectNum(o.w, o.h);
+  if (shape === "tri") {
+    const w = await numPad(`三角の 底辺（${unitName36()}）`, o.w ? Math.round(o.w) : ""); if (w == null) return null;
+    const h = await numPad(`三角の 高さ（${unitName36()}）`, o.h ? Math.round(o.h) : ""); if (h == null) return null;
+    return {w, h};
+  }
+  const d = await numPad(`丸の 直径（${unitName36()}）`, o.d ? Math.round(o.d) : ""); if (d == null) return null;
+  return {d};
+}
+const curNum = () => tool === "line" && shapeNum[lineShape] ? shapeNum[lineShape] : null;
+function numShapePts(a) {          // 置く形の角（紙の上）
+  const n = curNum(), u = mmToPt36();
+  if (lineShape === "rect") { const b = [a[0] + n.w * u, a[1] + n.h * u]; return rectPts(a, b); }
+  if (lineShape === "tri") {
+    const w = n.w * u, h = n.h * u;
+    return triKind === "iso" ? [a, [a[0] + w, a[1]], [a[0] + w / 2, a[1] - h], a] : [a, [a[0] + w, a[1]], [a[0], a[1] - h], a];
+  }
+  const r = n.d * u / 2, out = [];                 // 広げても丸く見えるように 96 分け
+  for (let i = 0; i <= 96; i++) { const t = i / 96 * Math.PI * 2; out.push([a[0] + r * Math.cos(t), a[1] + r * Math.sin(t)]); }
+  return out;
+}
+function numPlace(e) { const raw = toPage(e.clientX, e.clientY); return snapHit(raw) || raw; }
 
 const _lineDown36 = lineDown, _lineMove36 = lineMove, _lineUp36 = lineUp;
 lineDown = function (e) {
-  if (!isRectNum()) return _lineDown36(e);
-  const a = snapHit(toPage(e.clientX, e.clientY)) || toPage(e.clientX, e.clientY);
-  lineCur = {a, b: rectNumAt(a), pi}; redraw();
+  if (!curNum()) return _lineDown36(e);
+  if (typeof triPend !== "undefined") triPend = null;
+  numCur = {a: numPlace(e), pi}; redraw();
 };
 lineMove = function (e) {
-  if (!isRectNum()) return _lineMove36(e);
-  if (!lineCur) return;
-  const raw = toPage(e.clientX, e.clientY), a = snapHit(raw) || raw;
-  lineCur.a = a; lineCur.b = rectNumAt(a); redraw();
+  if (!curNum()) return _lineMove36(e);
+  if (!numCur) return;
+  numCur.a = numPlace(e); redraw();
 };
 lineUp = function (e) {
-  if (isRectNum() && lineCur) { lineCur.b = rectNumAt(lineCur.a); }
-  return _lineUp36(e);
+  if (!curNum()) return _lineUp36(e);
+  const c = numCur; numCur = null; snapMark = null; guide = null;
+  if (!c || c.pi !== pi) { redraw(); return; }
+  const P = numShapePts(c.a), pts = [];
+  if (lineShape === "circle") P.forEach(q => pts.push([q[0], q[1], 0.5]));
+  else P.forEach((q, i) => { pts.push([q[0], q[1], 0.5]); if (i > 0 && i < P.length - 1) pts.push([q[0], q[1], 0.5]); });   // 角をとがらせる
+  const st = {id: nextId++, ord: nextId, L: activeL, base: PEN_BASE[penIdx], pr: false, pts};
+  if (penColor) st.c = penColor;
+  if (window.lineDash) st.d = lineDash;
+  calcBB(st); strokes.push(st); pushAction({t: "add", s: st});
+  redraw();
 };
+// 置こうとしている形の見本
+{ const _dm = drawMeas; drawMeas = function (c) {
+  _dm(c);
+  if (!numCur || numCur.pi !== pi || !curNum()) return;
+  const P = numShapePts(numCur.a);
+  c.save(); inkStyle(c, penColor || colorOf(activeL)); c.lineWidth = PEN_BASE[penIdx];
+  if (window.lineDash && window.dashFor) c.setLineDash(dashFor(lineDash, PEN_BASE[penIdx]));
+  c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (const q of P.slice(1)) c.lineTo(q[0], q[1]); c.stroke(); c.restore();
+}; window.drawMeas = drawMeas; }
+{ const _st = setTool; setTool = function (t) { numCur = null; _st(t); }; }
 
+const SN_NAME = {rect: "四角", tri: "三角", circle: "丸"};
+function snText(shape, n) { return shape === "circle" ? "直径 " + fmt36(n.d) : fmt36(n.w) + "×" + fmt36(n.h); }
 { const _s = showLineBox; showLineBox = function () {
   _s();
-  if (lineShape !== "rect") return;
-  const box = $("lineBox"), sp = document.createElement("span");
+  const shape = lineShape; if (!SN_NAME[shape]) return;
+  const n = shapeNum[shape], box = $("lineBox"), sp = document.createElement("span");
   sp.style.cssText = "display:flex;gap:5px;align-items:center";
-  if (rectNum) {
-    sp.innerHTML = `<button id="rnSet" class="on">${fmt36(rectNum.w)}×${fmt36(rectNum.h)}<br>（数字を変える）</button>` +
-      `<button id="rnSwap">↻ 縦横<br>入れかえ</button><button id="rnOff">数字を<br>やめる</button>`;
-  } else {
-    sp.innerHTML = `<button id="rnSet">数字で<br>横×縦</button>`;
-  }
+  const ask = shape === "rect" ? "横×縦" : shape === "tri" ? "底辺×高さ" : "直径";
+  let h = n ? `<button id="rnSet" class="on">${snText(shape, n)}<br>（数字を変える）</button>` : `<button id="rnSet">数字で<br>${ask}</button>`;
+  if (shape === "tri") h += `<span class="note">三角の形</span><button class="sm ${triKind === "right" ? "on" : ""}" data-tk="right">◺ 直角</button><button class="sm ${triKind === "iso" ? "on" : ""}" data-tk="iso">△ 二等辺</button>`;
+  if (n && shape !== "circle") h += `<button id="rnSwap">↻ ${shape === "rect" ? "縦横" : "底辺と高さ"}<br>入れかえ</button>`;
+  if (n) h += `<button id="rnOff">数字を<br>やめる</button>`;
+  sp.innerHTML = h;
   const note = box.querySelector('.note[style*="flex-basis"]');
   if (note) note.before(sp); else box.appendChild(sp);
   $("rnSet").onclick = async () => {
-    const r = await askRectNum(rectNum && rectNum.w, rectNum && rectNum.h); if (!r) return;
-    rectNum = r; showLineBox(); setTool("line");
-    toast(`四角 ${fmt36(r.w)}×${fmt36(r.h)}：紙をペンで押すと、そこが左上の角になります（押したまま動かせます）`, 5000);
+    const r = await askShapeNum(shape, n); if (!r) return;
+    shapeNum[shape] = r; showLineBox(); setTool("line");
+    toast(`${SN_NAME[shape]} ${snText(shape, r)}：紙をペンで押すと置けます（押したまま動かせます）`, 5000);
   };
-  if ($("rnSwap")) $("rnSwap").onclick = () => { rectNum = {w: rectNum.h, h: rectNum.w}; showLineBox(); };
-  if ($("rnOff")) $("rnOff").onclick = () => { rectNum = null; showLineBox(); };
-  if (rectNum && note) note.textContent = `四角（数字）：${fmt36(rectNum.w)}×${fmt36(rectNum.h)}（${unitName36()}）。紙をペンで押すと、そこが左上の角になります。押したまま動かすと、交点や線の端に吸いつきます。何回でも置けます。やめるときは「数字をやめる」。`;
+  sp.querySelectorAll("[data-tk]").forEach(b => b.onclick = () => { triKind = b.dataset.tk; localStorage.setItem("tegaki-trikind", triKind); showLineBox(); });
+  if ($("rnSwap")) $("rnSwap").onclick = () => { shapeNum[shape] = {w: n.h, h: n.w}; showLineBox(); };
+  if ($("rnOff")) $("rnOff").onclick = () => { shapeNum[shape] = null; showLineBox(); };
+  if (n && note) {
+    const where = shape === "rect" ? "左上の角" : shape === "tri" ? "左下の角" : "まん中";
+    note.textContent = `${SN_NAME[shape]}（数字）：${snText(shape, n)}（${unitName36()}）。紙をペンで押すと、そこが${where}になります。押したまま動かすと、交点や線の端に吸いつきます。何回でも置けます。向きを変えるときは「選ぶ」→ 90度回す。やめるときは「数字をやめる」。`;
+  }
 }; }
 
 // ===== 選んだ四角の大きさを数字で =====
