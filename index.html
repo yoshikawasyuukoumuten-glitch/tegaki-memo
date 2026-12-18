@@ -170,7 +170,7 @@
   <button id="bUndo"><span class="ic">↶</span>戻す</button>
   <button id="bRedo"><span class="ic">↷</span>やり直し</button>
 </div>
-<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/18-7</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
+<div id="hint"><div id="tabs"></div><span id="hintText">ペン：書く。指2本で動かす・広げる。</span><span id="info"><span id="title">（まだ保存していません）</span>　<span id="ver">版 12/18-8</span>　<span id="zoom">100%</span>　<span id="pres">筆圧 ―</span></span></div>
 <div id="float">
   <div id="fGrip">⠿<br>動かす</div>
   <button id="fUndo"><span class="ic">↶</span>戻す</button>
@@ -725,7 +725,7 @@ $("bClear").onclick = () => {
 window.addEventListener("resize", () => { resize(); initFloat(); });
 
 // ===== 新しい版があるか見る（開いたとき・戻ってきたとき）=====
-const VER = "12/18-7";
+const VER = "12/18-8";
 async function checkNew() {
   try {
     const r = await fetch("version.txt?t=" + Date.now(), {cache: "no-store"});
@@ -740,44 +740,45 @@ $("bNew").onclick = () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkNew(); });
 checkNew();
 </script>
-<script src="memo2.js?v=12-18-7"></script>
-<script src="memo3.js?v=12-18-7"></script>
-<script src="memo4.js?v=12-18-7"></script>
-<script src="memo5.js?v=12-18-7"></script>
-<script src="memo6.js?v=12-18-7"></script>
-<script src="memo7.js?v=12-18-7"></script>
-<script src="memo8.js?v=12-18-7"></script>
-<script src="memo9.js?v=12-18-7"></script>
-<script src="memo10.js?v=12-18-7"></script>
-<script src="memo11.js?v=12-18-7"></script>
-<script src="memo12.js?v=12-18-7"></script>
-<script src="memo13.js?v=12-18-7"></script>
-<script src="memo14.js?v=12-18-7"></script>
-<script src="memo15.js?v=12-18-7"></script>
-<script src="memo16.js?v=12-18-7"></script>
-<script src="memo17.js?v=12-18-7"></script>
-<script src="memo18.js?v=12-18-7"></script>
-<script src="memo19.js?v=12-18-7"></script>
-<script src="memo20.js?v=12-18-7"></script>
-<script src="memo21.js?v=12-18-7"></script>
-<script src="memo22.js?v=12-18-7"></script>
-<script src="memo23.js?v=12-18-7"></script>
-<script src="memo24.js?v=12-18-7"></script>
-<script src="memo25.js?v=12-18-7"></script>
-<script src="memo26.js?v=12-18-7"></script>
-<script src="memo27.js?v=12-18-7"></script>
-<script src="memo28.js?v=12-18-7"></script>
-<script src="memo29.js?v=12-18-7"></script>
-<script src="memo30.js?v=12-18-7"></script>
-<script src="memo31.js?v=12-18-7"></script>
-<script src="memo32.js?v=12-18-7"></script>
-<script src="memo33.js?v=12-18-7"></script>
-<script src="memo34.js?v=12-18-7"></script>
-<script src="memo35.js?v=12-18-7"></script>
-<script src="memo36.js?v=12-18-7"></script>
-<script src="memo37.js?v=12-18-7"></script>
-<script src="memo38.js?v=12-18-7"></script>
-<script src="memo39.js?v=12-18-7"></script>
-<script src="memo40.js?v=12-18-7"></script>
+<script src="memo2.js?v=12-18-8"></script>
+<script src="memo3.js?v=12-18-8"></script>
+<script src="memo4.js?v=12-18-8"></script>
+<script src="memo5.js?v=12-18-8"></script>
+<script src="memo6.js?v=12-18-8"></script>
+<script src="memo7.js?v=12-18-8"></script>
+<script src="memo8.js?v=12-18-8"></script>
+<script src="memo9.js?v=12-18-8"></script>
+<script src="memo10.js?v=12-18-8"></script>
+<script src="memo11.js?v=12-18-8"></script>
+<script src="memo12.js?v=12-18-8"></script>
+<script src="memo13.js?v=12-18-8"></script>
+<script src="memo14.js?v=12-18-8"></script>
+<script src="memo15.js?v=12-18-8"></script>
+<script src="memo16.js?v=12-18-8"></script>
+<script src="memo17.js?v=12-18-8"></script>
+<script src="memo18.js?v=12-18-8"></script>
+<script src="memo19.js?v=12-18-8"></script>
+<script src="memo20.js?v=12-18-8"></script>
+<script src="memo21.js?v=12-18-8"></script>
+<script src="memo22.js?v=12-18-8"></script>
+<script src="memo23.js?v=12-18-8"></script>
+<script src="memo24.js?v=12-18-8"></script>
+<script src="memo25.js?v=12-18-8"></script>
+<script src="memo26.js?v=12-18-8"></script>
+<script src="memo27.js?v=12-18-8"></script>
+<script src="memo28.js?v=12-18-8"></script>
+<script src="memo29.js?v=12-18-8"></script>
+<script src="memo30.js?v=12-18-8"></script>
+<script src="memo31.js?v=12-18-8"></script>
+<script src="memo32.js?v=12-18-8"></script>
+<script src="memo33.js?v=12-18-8"></script>
+<script src="memo34.js?v=12-18-8"></script>
+<script src="memo35.js?v=12-18-8"></script>
+<script src="memo36.js?v=12-18-8"></script>
+<script src="memo37.js?v=12-18-8"></script>
+<script src="memo38.js?v=12-18-8"></script>
+<script src="memo39.js?v=12-18-8"></script>
+<script src="memo40.js?v=12-18-8"></script>
+<script src="memo41.js?v=12-18-8"></script>
 </body>
 </html>
