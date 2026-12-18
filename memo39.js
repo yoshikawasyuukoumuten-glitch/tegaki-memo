@@ -4,6 +4,7 @@
 // ②紙を押して、上・下・左・右に引っぱる → 引っぱった所に寸法線。離すと決まる。
 //   2点が横にならぶ → 横の寸法、縦にならぶ → 縦の寸法。ななめ → 上下に引くと横の寸法、左右に引くと縦の寸法、2点の間に引くと ななめ（2点を結ぶ向き）の寸法。
 // 書くもの：寸法線・両はしの黒丸・引出し線（寸法線で止める）・寸法の値（縮尺どおりの mm、線で描いた字、寸法線の上／縦は左）。寸法の層（青）。ひとまとまり（g "dm…"）。
+// 12/18-6：引出し線は寸法線の側だけ、短3・中5・長8mm（図形まで も選べる）。
 // あわせて：線編集のまとめの行（memo35）に「↔ のばす」を入れる（12/17-5 で作ったのに、行に出ていなかった）。
 
 // ===== 線編集の行に「↔ のばす」 =====
@@ -13,6 +14,9 @@ if (!localStorage.getItem("tegaki-len-default2")) { localStorage.setItem("tegaki
 // ===== 寸法線 =====
 let dl = null;          // {a, b, pi, st: "ab"（2点を引いている）| "wait"（引っぱるのを待つ）| "off"（引っぱっている）, o}
 const DL_GAP = 1.5 * MM;      // 引出し線は、押した点から少しあける（紙の上 1.5mm）
+// 引出し線の長さ（紙の上の mm。0＝図形まで）12/18-6 信明さん「蛍光ペンの長さぐらいに」→ 短3・中5・長8・図形まで、はじめは中5
+let dlExt = Number(localStorage.getItem("tegaki-dlext") ?? 5);
+if (![0, 3, 5, 8].includes(dlExt)) dlExt = 5;
 function dlGeom(a, b, o) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
   const flat = Math.abs(dy) * view.s < 2, upright = Math.abs(dx) * view.s < 2;
@@ -33,8 +37,9 @@ function dlGeom(a, b, o) {
   const lines = [[D1, D2]];
   for (const [p, D, tt] of [[a, D1, t(a)], [b, D2, t(b)]]) {
     if (Math.abs(tt) <= DL_GAP + 1) continue;
-    const s = Math.sign(tt);
-    lines.push([[p[0] + n[0] * s * DL_GAP, p[1] + n[1] * s * DL_GAP], D]);
+    const s = Math.sign(tt), Lx = dlExt * MM;
+    if (dlExt && Math.abs(tt) - DL_GAP > Lx) lines.push([[D[0] - n[0] * s * Lx, D[1] - n[1] * s * Lx], D]);   // 寸法線の側だけ、決めた長さ（12/18-6）
+    else lines.push([[p[0] + n[0] * s * DL_GAP, p[1] + n[1] * s * DL_GAP], D]);
   }
   const k = pageScale() || PT_MM;
   let ang = Math.atan2(D2[1] - D1[1], D2[0] - D1[0]);
@@ -139,8 +144,10 @@ function showDlBox() {
     `<button id="dlSnap" class="${snapX ? "on" : ""}">${snapX ? "交点・方眼に<br>合わせる" : "交点・方眼に<br>合わせない"}</button>` +
     `<button id="dlAng" class="${mSnap ? "on" : ""}">${mSnap ? "角度<br>合わせる" : "角度<br>自在"}</button>` +
     (dl && dl.st === "wait" ? `<button id="dlCancel">測った2点を<br>やめる</button>` : "") +
+    `<span class="note">引出し線</span>` + [[3, "短<br>3mm"], [5, "中<br>5mm"], [8, "長<br>8mm"], [0, "図形<br>まで"]].map(([v, t]) => `<button data-dlext="${v}" class="${dlExt === v ? "on" : ""}">${t}</button>`).join("") +
     `<span class="note">${pageScale() ? scaleText().replace("このページの縮尺：", "縮尺 ") : "縮尺がまだありません"}</span>`;
   dlBox.appendChild(keepSizeButtons(showDlBox));
+  dlBox.querySelectorAll("[data-dlext]").forEach(b => b.onclick = () => { dlExt = Number(b.dataset.dlext); localStorage.setItem("tegaki-dlext", String(dlExt)); showDlBox(); redraw(); });
   $("dlSnap").onclick = () => { setSnapX(!snapX); showDlBox(); };
   $("dlAng").onclick = () => { mSnap = !mSnap; localStorage.setItem("tegaki-snap", mSnap ? "1" : "0"); showDlBox(); };
   if ($("dlCancel")) $("dlCancel").onclick = () => { dl = null; redraw(); showDlBox(); showHint(); };
