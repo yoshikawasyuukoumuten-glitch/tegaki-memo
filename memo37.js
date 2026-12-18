@@ -105,3 +105,23 @@ penUp = function (e) {
 
 // 12/17-6 線編集は、はじめ「↔ のばす」にしておく（前の版で「伸縮」を覚えていても、1回だけ のばす に切りかえる）
 if (!localStorage.getItem("tegaki-len-default")) { trMode = "len"; localStorage.setItem("tegaki-trmode", "len"); localStorage.setItem("tegaki-len-default", "1"); }
+
+// ===== 12/18-1 消しゴムの「蛍光ペンだけ消す」を分かりやすく =====
+// 前は1つのボタンを押すたびに切りかえ（字が今の状態）で分かりにくかった → 「消すもの」［全部］［🖍 蛍光ペンだけ］の2つ並び。選んでいる方が黒。
+{
+  const sp = document.createElement("span"); sp.id = "erWhat";
+  sp.style.cssText = "display:flex;gap:5px;align-items:center";
+  sp.innerHTML = `<span class="note">消すもの</span><button id="erAll">全部</button><button id="erHl">🖍 蛍光ペン<br>だけ</button>`;
+  $("bErHl").after(sp);
+  const setHl = v => { erHlOnly = v; localStorage.setItem("tegaki-erhl", v ? "1" : "0"); showErHl(); };
+  $("erAll").onclick = () => setHl(false);
+  $("erHl").onclick = () => setHl(true);
+  const _s = showErHl; showErHl = function () {
+    _s();
+    $("bErHl").style.display = "none";
+    sp.style.display = (tool === "erLine" || tool === "erPart") ? "flex" : "none";
+    $("erAll").classList.toggle("on", !erHlOnly);
+    $("erHl").classList.toggle("on", erHlOnly);
+  };
+  showErHl();
+}
