@@ -306,7 +306,8 @@ function pageOps(pg, hasImg, phs) {
   const o = [];
   if (hasImg) o.push(`q ${pn(w)} 0 0 ${pn(h)} 0 0 cm /Im0 Do Q`);
   o.push("1 J 1 j");
-  if (pg.paper.grid && !pg.paper.bg) {
+  if (pg.paper.grid && !pg.paper.bg && showL.grid !== false) {
+    if (window.wakuClipOps) o.push(...wakuClipOps(pg, Y));     // 図面枠のときは、枠の内側だけ
     const st = gridStep(pg.paper);
     const gr = gridRatio(pg.paper);
     for (const major of [false, true]) {
@@ -316,6 +317,8 @@ function pageOps(pg, hasImg, phs) {
       for (let j = 0; j * st <= h + 0.01; j++) if ((j % gr === 0) === major) o.push(`0 ${Y(j * st)} m ${pn(w)} ${Y(j * st)} l S`);
     }
   }
+  if (pg.paper.grid && !pg.paper.bg && showL.grid !== false && window.wakuClipOps && wakuClipOps(pg, Y).length) o.push("Q");
+  if (window.wakuOps) o.push(...wakuOps(pg, Y));       // 図面枠と表題欄
   // 貼った写真（線より下）
   for (const ph of phs || []) {
     const a = ph.st.pts[0], b = ph.st.pts[1];
