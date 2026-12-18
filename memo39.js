@@ -16,7 +16,8 @@ let dl = null;          // {a, b, pi, st: "ab"（2点を引いている）| "wai
 const DL_GAP = 1.5 * MM;      // 引出し線は、押した点から少しあける（紙の上 1.5mm）
 // 引出し線の長さ（紙の上の mm。0＝図形まで）12/18-6 信明さん「蛍光ペンの長さぐらいに」→ 短3・中5・長8・図形まで、はじめは中5
 // 12/18-7 信明さん「長さ8mmだけでよい」→ いつも 8mm。選ぶボタンはなくした
-const dlExt = 8;
+// 12/18-10 信明さん：字の大きさで変える。小 4mm・中 6mm・大 8mm（特大は 10mm＝仮）
+const dlExtMM = () => KEEP_H <= 6.5 ? 4 : KEEP_H <= 10 ? 6 : KEEP_H <= 14 ? 8 : 10;
 function dlGeom(a, b, o) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
   const flat = Math.abs(dy) * view.s < 2, upright = Math.abs(dx) * view.s < 2;
@@ -37,8 +38,8 @@ function dlGeom(a, b, o) {
   const lines = [[D1, D2]];
   for (const [p, D, tt] of [[a, D1, t(a)], [b, D2, t(b)]]) {
     if (Math.abs(tt) <= DL_GAP + 1) continue;
-    const s = Math.sign(tt), Lx = dlExt * MM;
-    if (dlExt && Math.abs(tt) - DL_GAP > Lx) lines.push([[D[0] - n[0] * s * Lx, D[1] - n[1] * s * Lx], D]);   // 寸法線の側だけ、決めた長さ（12/18-6）
+    const s = Math.sign(tt), Lx = dlExtMM() * MM;
+    if (Math.abs(tt) - DL_GAP > Lx) lines.push([[D[0] - n[0] * s * Lx, D[1] - n[1] * s * Lx], D]);   // 寸法線の側だけ、決めた長さ（12/18-6）
     else lines.push([[p[0] + n[0] * s * DL_GAP, p[1] + n[1] * s * DL_GAP], D]);
   }
   const k = pageScale() || PT_MM;
