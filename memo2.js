@@ -403,7 +403,7 @@ async function makePdf() {
     phs.forEach(ph => ph.obj = nx++);
     const xo = (img ? `/Im0 ${iid} 0 R ` : "") + phs.map(ph => `/${ph.name} ${ph.obj} 0 R`).join(" ");
     kids.push(pid);
-    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${xo ? `/XObject << ${xo} >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> /GF20 << /Type /ExtGState /ca 0.2 >> /GF30 << /Type /ExtGState /ca 0.3 >> /GF45 << /Type /ExtGState /ca 0.45 >> >> >> >>`]);
+    body.push([`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pn(w)} ${pn(h)}] /Contents ${cid} 0 R /Resources << ${xo ? `/XObject << ${xo} >>` : ""} /ExtGState << /GSm << /Type /ExtGState /BM /Multiply >> /GF20 << /Type /ExtGState /ca 0.2 >> /GF30 << /Type /ExtGState /ca 0.3 >> /GF45 << /Type /ExtGState /ca 0.45 >> /GF100 << /Type /ExtGState /ca 1 >> >> >> >>`]);
     body.push([`<< /Length ${data.length}${z ? " /Filter /FlateDecode" : ""} >>\nstream\n`, data, "\nendstream"]);
     if (img) body.push([`<< /Type /XObject /Subtype /Image /Width ${img.w} /Height ${img.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.bytes.length} >>\nstream\n`, img.bytes, "\nendstream"]);
     for (const ph of phs) body.push([`<< /Type /XObject /Subtype /Image /Width ${ph.w} /Height ${ph.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${ph.bytes.length} >>\nstream\n`, ph.bytes, "\nendstream"]);

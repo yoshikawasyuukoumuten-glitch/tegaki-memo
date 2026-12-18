@@ -46,7 +46,7 @@ addFill = function (P) {
 // 選んだ塗りの面積
 { const _ss = showSelBox; showSelBox = function () {
   _ss();
-  const fills = liveSel().filter(s => s.fl);
+  const fills = liveSel().filter(s => s.fl && !String(s.g || "").startsWith("ar"));   // 12/18-2 矢印の矢じりは面積を出さない
   if (!fills.length) return;
   const box = $("selBox"), sp = document.createElement("span");
   sp.style.cssText = "display:flex;gap:5px;align-items:center";
