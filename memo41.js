@@ -13,14 +13,22 @@ function selSnapTarget(want) {
   if (q && Math.hypot(q[0] - want[0], q[1] - want[1]) * view.s > 14) q = null;
   return q;
 }
+// 12/18-9 信明さん「寸法線を移動するときも交点を拾いたい」：寸法線（g "dm…"）は、字の点ではなく
+//   寸法線のはし（黒丸の所）と引出し線のはしだけを、合わせる点にする（字の点が選ばれて合わなかった）
+function selRefPt() {
+  let best = null, bd = Infinity;
+  sel.forEach((s, i) => {
+    const dm = String(s.g || "").startsWith("dm");
+    if (dm && !(s.base === 0.6 && s.pts.length === 2)) return;       // 寸法の字・黒丸ははずす（線だけ）
+    for (const q of moving.orig[i]) { const d = Math.hypot(q[0] - moving.start[0], q[1] - moving.start[1]); if (d < bd) { bd = d; best = q; } }
+  });
+  return best ? [best[0], best[1]] : moving.start;
+}
 { const _sm = selMove; selMove = function (e) {
+  if (moving && !moving.ref && snapX && tool === "select") moving.ref = selRefPt();   // 方眼に合わせる（memo19）も同じ点を使う
   _sm(e);
   if (!moving || !snapX || tool !== "select") return;
-  if (!moving.ref) {             // つかんだ所にいちばん近い角
-    let best = null, bd = Infinity;
-    for (const P of moving.orig) for (const q of P) { const d = Math.hypot(q[0] - moving.start[0], q[1] - moving.start[1]); if (d < bd) { bd = d; best = q; } }
-    moving.ref = best ? [best[0], best[1]] : moving.start;
-  }
+  if (!moving.ref) moving.ref = selRefPt();
   const p = toPage(e.clientX, e.clientY), r = moving.ref;
   const want = [r[0] + p[0] - moving.start[0], r[1] + p[1] - moving.start[1]];
   const t = selSnapTarget(want);
