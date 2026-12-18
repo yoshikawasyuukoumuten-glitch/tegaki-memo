@@ -19,6 +19,16 @@ function inPoly(p, P) {
   }
   return inside;
 }
+function lassoCross(Q, P) {       // 線 Q と、囲み P（とじた形）の線が交わるか
+  const X = (a, b, c, d) => {
+    const r = [b[0] - a[0], b[1] - a[1]], t = [d[0] - c[0], d[1] - c[1]], den = r[0] * t[1] - r[1] * t[0];
+    if (!den) return false;
+    const u = ((c[0] - a[0]) * t[1] - (c[1] - a[1]) * t[0]) / den, v = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den;
+    return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+  };
+  for (let i = 1; i < Q.length; i++) for (let j = 0; j < P.length; j++) if (X(Q[i - 1], Q[i], P[j], P[(j + 1) % P.length])) return true;
+  return false;
+}
 function copyStroke(s, ch) {
   const n = {id: nextId++, ord: s.ord, L: s.L, base: s.base, pr: s.pr, pts: s.pts.map(q => q.slice())};
   if (s.c) n.c = s.c; if (s.hl) n.hl = true; if (s.ph) n.ph = s.ph;
@@ -73,7 +83,8 @@ function selUp(e) {
     if (!best) for (const s of vis) if ((s.ph || s.fl) && P[0][0] >= s.bb[0] && P[0][0] <= s.bb[2] && P[0][1] >= s.bb[1] && P[0][1] <= s.bb[3]) best = s;   // 写真は中を押す
     sel = best ? [best] : [];
   } else {
-    sel = vis.filter(s => { let n = 0; for (const q of s.pts) if (inPoly(q, P)) n++; return n >= Math.max(1, s.pts.length * 0.6); });
+    // 12/18-4 信明さん：一部だけ囲んでも選べるように。点が1つでも囲みの中にあるか、線が囲みの線と交われば選ぶ（前は6割以上の点が中にないと選ばなかった）
+    sel = vis.filter(s => s.pts.some(q => inPoly(q, P)) || lassoCross(s.pts, P));
   }
   showSelBox(); redraw();
   if (P.length > 1 && !sel.length) toast("囲んだ中に線がありませんでした");
